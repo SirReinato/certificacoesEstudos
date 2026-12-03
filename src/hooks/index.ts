@@ -3,6 +3,7 @@
  * Integração dos serviços com React
  */
 
+import { scheduleReview } from '../utils/sm2';
 import { useState, useCallback, useEffect } from 'react';
 import {
   processPDFContent,
@@ -448,43 +449,7 @@ export function useStudySession(contentId?: string) {
 
   const rateCard = useCallback(
     async (card: Flashcard, rating: 'again' | 'hard' | 'good' | 'easy') => {
-      const now = new Date();
-      let newInterval: number;
-      let newEaseFactor = card.easeFactor;
-
-      switch (rating) {
-        case 'again':
-          newInterval = 0;
-          newEaseFactor = Math.max(1.3, card.easeFactor - 0.2);
-          break;
-        case 'hard':
-          newInterval = card.repetitions === 0 ? 1 : Math.round(card.interval * 1.2);
-          newEaseFactor = Math.max(1.3, card.easeFactor - 0.15);
-          break;
-        case 'good':
-          if (card.repetitions === 0) newInterval = 1;
-          else if (card.repetitions === 1) newInterval = 6;
-          else newInterval = Math.round(card.interval * card.easeFactor);
-          break;
-        case 'easy':
-          if (card.repetitions === 0) newInterval = 4;
-          else if (card.repetitions === 1) newInterval = 7;
-          else newInterval = Math.round(card.interval * card.easeFactor * 1.3);
-          newEaseFactor = card.easeFactor + 0.1;
-          break;
-      }
-
-      const nextReview = new Date(now);
-      nextReview.setDate(now.getDate() + newInterval);
-
-      await flashcardService.update(card.id, {
-        interval: newInterval,
-        easeFactor: newEaseFactor,
-        repetitions: card.repetitions + 1,
-        nextReview: nextReview.toISOString(),
-        lastReviewed: now.toISOString(),
-        lapses: card.lapses + (rating === 'again' ? 1 : 0),
-      });
+      await flashcardService.update(card.id, scheduleReview(card, rating).update);
 
       setSessionStats((prev) => ({
         reviewed: prev.reviewed + 1,
@@ -495,7 +460,7 @@ export function useStudySession(contentId?: string) {
 
       loadCards();
     },
-    [contentId, loadCards]
+    [loadCards]
   );
 
   return {

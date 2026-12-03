@@ -178,7 +178,7 @@ O comando `npm run dev` gerencia a inicialização paralela da API backend e do 
 
 ## 4. Variáveis de ambiente e configuração
 
-No deploy Cloudflare, `VITE_MANAGED_AI=true` seleciona `POST /api/ai/gemini` e `POST /api/ai/nvidia`. O Worker `server/worker-ai.mjs` valida o token em `/auth/v1/user` no Supabase, exige e-mail confirmado na lista `AI_ALLOWED_EMAILS`, limita requisições por usuário e lê `GEMINI_API_KEY` e `NVIDIA_API_KEY` como segredos de runtime. A tela Configurações indica IA gerenciada e oculta campos de chave e endpoint quando não se aplicam. O build usa somente a configuração pública do Supabase e o sinalizador de IA gerenciada.
+No deploy Cloudflare, `VITE_MANAGED_AI=true` seleciona `POST /api/ai/gemini` e `POST /api/ai/nvidia`. O Worker `server/worker-ai.mjs` valida o token em `/auth/v1/user` no Supabase, exige e-mail confirmado na lista `AI_ALLOWED_EMAILS`, limita requisições por usuário e lê `GEMINI_API_KEY` e `NVIDIA_API_KEY` como segredos de runtime. A rota POST /api/ai/source consulta apenas páginas Azure do Microsoft Learn para contas verificadas e aplica a mesma cota por usuário. A tela Configurações indica IA gerenciada e oculta campos de chave e endpoint quando não se aplicam. O build usa somente a configuração pública do Supabase e o sinalizador de IA gerenciada.
 
 
 * **Ambiente do Servidor Node**:
@@ -238,7 +238,9 @@ certificacoesEstudos/
     ├── services/              # Lógica de integração externa e regras de IA
     │   ├── contentIngestion.ts# Extração de PDF com PDF.js, web crawler e chunking
     │   ├── aiService.ts       # Orquestração de prompts, provedores e balanceamento
-    │   └── aiMentorService.ts # Geração de insights personalizados de estudo
+    │   ├── aiMentorService.ts # Geração de insights personalizados de estudo
+    │   ├── studyTrail.ts     # Recomendações por prova, tópicos oficiais e prática espaçada
+    │   └── officialStudy.ts  # Curadoria e entrada de cartões confirmados na biblioteca
     ├── storage/               # Cliente HTTP que consome a API /api
     │   ├── index.ts           # Métodos de CRUD para conteúdos, flashcards, sessões
     │   └── syncService.ts     # Sincronização e exportação/importação de backups
@@ -365,7 +367,7 @@ O backend SQLite armazena as seguintes entidades centrais:
    - Em seguida, o usuário pratica as questões nos flashcards. A proporção orientadora do sistema é de aproximadamente **30% de tempo de leitura para 70% de prática de questões** (meta orientadora, sem cronômetro punitivo).
    - A fila automática da revisão diária e por tema traz até 40 questões. Revisões vencidas vêm em ordem de vencimento, seguidas por inéditas em ordem de importância, criação e ID. Histórico, repetições ou lapsos identificam questões já avaliadas.
    - Um tema em dia informa a próxima revisão e oferece o treino extra **Praticar agora**, que preserva o agendamento dos cartões e fica fora do histórico de sessões.
-   - **Encerrar por hoje** salva o início e o fim, o tempo em segundos, o tema da sessão focada e as contagens acumuladas no Supabase. A conclusão automática usa o mesmo fluxo. A tela Atividade aceita os campos legados de sessão. As consultas de data, ordem e sequência usam `started_at` para preservar a data original das sessões migradas.
+   - **Encerrar por hoje** salva o início e o fim, o tempo em segundos, o tema da sessão focada e as contagens acumuladas no Supabase. A conclusão automática usa o mesmo fluxo e aguarda as etapas de aprendizagem. Sessões sem avaliação não geram histórico. A tela Atividade aceita os campos legados de sessão. As consultas de data, ordem e sequência usam `started_at` para preservar a data original das sessões migradas.
 4. **Algoritmo de Repetição Espaçada (SM-2)**:
    - Na revisão de flashcards, o usuário avalia o cartão entre quatro notas:
      - `again` (nota 0/1): Errou ou esqueceu completamente. O cartão volta em 1 minuto na aprendizagem e em 10 minutos no reaprendizado. A sessão espera o retorno sem reavaliar antes do prazo.
@@ -439,7 +441,7 @@ Para garantir estabilidade sem onerar o ciclo de desenvolvimento, adotamos teste
 
 1. **Arquivos soltos na raiz**: Nunca salve drafts, specs, notas ou relatórios de subagentes/EGM na raiz do repositório. Utilize sempre `00-anything/{sequencial} - {nome} {data}/`.
 2. **IndexedDB residual no código**: Não confunda referências antigas a IndexedDB em textos ou comentários; a persistência real é o SQLite em `data/safezone.db`.
-3. **Dois hooks `useStudySession`**: Existe uma implementação dentro de `src/hooks/index.ts` e outra em `src/hooks/useStudySession.ts` (esta última usada por `EstudoDiario`). Ao alterar a lógica de repetição ou estudo, confira ambas para evitar divergências.
+3. **Dois hooks `useStudySession`**: Existe uma implementação dentro de `src/hooks/index.ts` e outra em `src/hooks/useStudySession.ts` (esta última usada por `EstudoDiario`). Os dois usam scheduleReview para calcular prazos em minutos e dias.
 4. **Pasta de Uploads (`data/uploads/`)**: Os PDFs originais ficam armazenados em disco no servidor e são ignorados pelo Git. Ao resetar ou mover o banco via `DB_PATH`, verifique o diretório de uploads.
 5. **Esquecer de atualizar este `AGENTS.md`**: Toda alteração estrutural exige atualização deste documento e registro na tabela de histórico abaixo.
 
@@ -487,7 +489,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | 2026-12-02 | Agente IA | SIR-274. A Home prioriza a fila real em um único destaque Estudar agora e informa o horário da próxima revisão. |
 
-| 2026-12-02 | Agente IA | SIR-275. Agenda aprendizagem e reaprendizagem em minutos no Supabase com review_stage e next_review. O histórico começa no primeiro cartão avaliado. |
+| 2026-12-02 | Agente IA | SIR-275. Agenda aprendizagem e reaprendizagem em minutos no Supabase com next_review, last_reviewed e interval. Intervalo zero identifica o aprendizado inicial nas etapas em minutos. O histórico começa no primeiro cartão avaliado. |
 
 | 2026-12-02 | Agente IA | A Home integra trilhas AI-200 e AI-103 com fontes Microsoft Learn, progresso por revisão e reforço baseado em questões distintas. |
 

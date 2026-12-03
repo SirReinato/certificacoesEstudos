@@ -1,3 +1,4 @@
+import { getReviewStage } from '../utils/sm2';
 /**
  * Storage Layer — Supabase BaaS (PostgreSQL + RLS + Storage)
  * Persistência unificada com controle de acesso por usuário via auth.uid()
@@ -52,7 +53,7 @@ function fromContent(content: Partial<Content>, userId: string): Record<string, 
 }
 
 function toFlashcard(row: Record<string, unknown>): Flashcard {
-  return {
+  const card: Flashcard = {
     id: String(row.id),
     contentId: String(row.content_id),
     front: String(row.front),
@@ -67,13 +68,13 @@ function toFlashcard(row: Record<string, unknown>): Flashcard {
     easeFactor: Number(row.ease_factor ?? 2.5),
     interval: Number(row.interval ?? 0),
     repetitions: Number(row.repetitions ?? 0),
-    reviewStage: row.review_stage === 'learning' || row.review_stage === 'relearning' ? row.review_stage : null,
     nextReview: row.next_review ? String(row.next_review) : new Date().toISOString(),
     lastReviewed: row.last_reviewed ? String(row.last_reviewed) : undefined,
     lapses: Number(row.lapses ?? 0),
     createdAt: row.created_at ? String(row.created_at) : new Date().toISOString(),
     updatedAt: row.updated_at ? String(row.updated_at) : new Date().toISOString(),
   };
+  return { ...card, reviewStage: getReviewStage(card) };
 }
 
 function fromFlashcard(fc: Partial<Flashcard>, userId: string): Record<string, unknown> {
@@ -90,7 +91,6 @@ function fromFlashcard(fc: Partial<Flashcard>, userId: string): Record<string, u
   if (fc.easeFactor !== undefined) row.ease_factor = fc.easeFactor;
   if (fc.interval !== undefined) row.interval = fc.interval;
   if (fc.repetitions !== undefined) row.repetitions = fc.repetitions;
-  if (fc.reviewStage !== undefined) row.review_stage = fc.reviewStage;
   if (fc.nextReview !== undefined) row.next_review = fc.nextReview;
   if (fc.lastReviewed !== undefined) row.last_reviewed = fc.lastReviewed;
   if (fc.lapses !== undefined) row.lapses = fc.lapses;
@@ -404,15 +404,16 @@ export const flashcardService = {
     let review = 0;
 
     for (const card of all) {
-      if (card.repetitions === 0) {
+      const isNew = !card.lastReviewed && !card.repetitions && !card.lapses;
+      if (isNew) {
         newCards++;
-      } else if (card.interval < 21) {
+      } else if (card.reviewStage || card.interval < 21) {
         learning++;
       } else {
         review++;
       }
 
-      if (new Date(card.nextReview) <= now) {
+      if (!isNew && new Date(card.nextReview) <= now) {
         due++;
       }
     }

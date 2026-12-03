@@ -2,6 +2,7 @@
  * RetentionChart — Visualização da distribuição de aprendizado dos flashcards
  */
 
+import { flashcardService } from '../../storage';
 import styled from 'styled-components';
 import { useEffect, useState } from 'react';
 
@@ -94,14 +95,12 @@ export function RetentionChart() {
   useEffect(() => {
     const loadStats = async () => {
       try {
-        const { exportAllData } = await import('../../storage');
-        const data = JSON.parse(await exportAllData());
-        const allCards = data.flashcards ?? [];
+        const allCards = await flashcardService.getAll();
         
         const total = allCards.length;
-        const newCards = allCards.filter((c: any) => c.repetitions === 0).length;
-        const learningCards = allCards.filter((c: any) => c.repetitions > 0 && c.interval < 21).length;
-        const masteredCards = allCards.filter((c: any) => c.interval >= 90).length;
+        const newCards = allCards.filter(c => !c.lastReviewed && !c.repetitions && !c.lapses).length;
+        const learningCards = allCards.filter(c => c.reviewStage || ((c.lastReviewed || c.repetitions > 0 || c.lapses > 0) && c.interval < 21)).length;
+        const masteredCards = allCards.filter(c => !c.reviewStage && c.interval >= 90).length;
         const reviewCards = total - newCards - learningCards - masteredCards;
 
         setStats({

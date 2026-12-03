@@ -166,7 +166,7 @@ test('erro retorna no mesmo dia e acerto inicial consolida após dez minutos', a
   await expect(page.getByRole('heading', { name: 'Segunda' })).toBeVisible();
   await gradeGood(page);
   await expect(page.getByRole('heading', { name: /aguardando/i })).toBeVisible();
-  expect(updates[0]).toMatchObject({ review_stage: 'learning', lapses: 1 });
+  expect(updates[0]).toMatchObject({ interval: 0, lapses: 1 });
   await page.clock.fastForward(61_000);
   await expect(page.getByRole('heading', { name: 'Primeira' })).toBeVisible();
   await gradeGood(page);
@@ -174,7 +174,7 @@ test('erro retorna no mesmo dia e acerto inicial consolida após dez minutos', a
   await page.clock.fastForward(10 * 60_000);
   await expect(page.getByRole('heading', { name: 'Segunda' })).toBeVisible();
   await gradeGood(page);
-  await expect.poll(() => updates[3]).toMatchObject({ interval: 1, review_stage: null });
+  await expect.poll(() => updates[3]).toMatchObject({ interval: 1 });
 });
 
 test('cartão em reaprendizado continua agendado após recarregar', async ({ page }) => {
@@ -187,7 +187,7 @@ test('cartão em reaprendizado continua agendado após recarregar', async ({ pag
   await expect(page.getByRole('button', { name: /novamente/i })).toContainText('10 min');
   await page.keyboard.press('1');
   await expect(page.getByRole('heading', { name: /aguardando/i })).toBeVisible();
-  expect(updates[0]).toMatchObject({ next_review: '2026-11-26T15:10:00.000Z', review_stage: 'relearning' });
+  expect(updates[0]).toMatchObject({ next_review: '2026-11-26T15:10:00.000Z', interval: 6 });
   await startTopic(page);
   await expect(page.getByRole('heading', { name: 'Revisões em dia' })).toBeVisible();
   await page.clock.setFixedTime(new Date('2026-11-26T15:10:00.000Z'));

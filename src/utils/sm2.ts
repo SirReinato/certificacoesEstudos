@@ -86,24 +86,37 @@ export function formatReviewInterval(interval: number): string {
   return interval === 1 ? '1 dia' : `${interval} dias`;
 }
 
+const minuteMs = 60_000;
+const intraDaySteps = [1, 6, 10];
+
+function reviewDelay(card: Pick<Flashcard, 'lastReviewed' | 'nextReview'>) {
+  return card.lastReviewed
+    ? (Date.parse(card.nextReview) - Date.parse(card.lastReviewed)) / minuteMs
+    : 0;
+}
+
+/** Short steps share the existing timestamps. Zero interval means initial learning. */
+export function getReviewStage(card: Pick<Flashcard, 'lastReviewed' | 'nextReview' | 'interval'>) {
+  if (!intraDaySteps.includes(reviewDelay(card))) return null;
+  return card.interval === 0 ? 'learning' : 'relearning';
+}
+
 export function scheduleReview(card: Flashcard, rating: CardRating, now = new Date()) {
   const isNew = !card.lastReviewed && !card.repetitions && !card.lapses;
   const stage = card.reviewStage ?? (isNew ? 'learning' : null);
-  const previousDelay = card.lastReviewed
-    ? Date.parse(card.nextReview) - Date.parse(card.lastReviewed)
-    : 0;
+  const previousDelay = reviewDelay(card);
   const minutes = rating === 'again'
     ? (stage === 'learning' ? 1 : 10)
-    : stage === 'learning' && (rating === 'hard' || (rating === 'good' && previousDelay < 600_000))
+    : stage === 'learning' && (rating === 'hard' || (rating === 'good' && previousDelay < 10))
       ? (rating === 'hard' ? 6 : 10)
       : 0;
   const reviewStage = minutes ? stage ?? 'relearning' : null;
   const sm2 = calculateSM2(rating, card.interval, card.easeFactor, card.repetitions, now);
   const schedule = minutes ? {
-    interval: card.interval,
+    interval: reviewStage === 'learning' ? 0 : Math.max(1, card.interval),
     easeFactor: card.easeFactor,
     repetitions: reviewStage === 'relearning' ? 0 : card.repetitions,
-    nextReview: new Date(now.getTime() + minutes * 60_000).toISOString(),
+    nextReview: new Date(now.getTime() + minutes * minuteMs).toISOString(),
   } : rating === 'easy' && stage === 'learning' ? {
     ...sm2,
     interval: 4,
