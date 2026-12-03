@@ -23,7 +23,8 @@ async function getOfficialText(url: string) {
   // A template keeps upstream markup inert. Only text reaches the provider and the UI.
   const template = document.createElement('template');
   template.innerHTML = source.html;
-  const article = template.content.querySelector('main .content, main article, main');
+  const article = template.content.querySelector('main .content, main article')
+    ?? template.content.querySelector('main');
   if (!article) throw new Error('Página sem artigo.');
   const text = Array.from(article.querySelectorAll('h1, h2, h3, p, li'))
     .filter(element => !element.closest('nav, footer, aside, [hidden]'))
@@ -82,6 +83,12 @@ export async function saveOfficialStudy(draft: Awaited<ReturnType<typeof prepare
   } catch (error) {
     if (!match) await contentService.delete(contentId).catch(() => undefined);
     throw error;
+  }
+  if (match) {
+    await contentService.update(contentId, {
+      flashcardsCount: existing.filter(card => card.contentId === contentId).length + cards.length,
+      studyGuide: match.studyGuide?.length || !draft.reading ? undefined : [draft.reading],
+    }).catch(error => console.warn('Falha ao atualizar os metadados do material.', error));
   }
   return cards.length;
 }
