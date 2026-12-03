@@ -488,3 +488,5 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-02 | Agente IA | SIR-274. A Home prioriza a fila real em um único destaque Estudar agora e informa o horário da próxima revisão. |
 
 | 2026-12-02 | Agente IA | SIR-275. Agenda aprendizagem e reaprendizagem em minutos no Supabase com review_stage e next_review. O histórico começa no primeiro cartão avaliado. |
+
+| 2026-12-02 | Agente IA | A Home integra trilhas AI-200 e AI-103 com fontes Microsoft Learn, progresso por revisão e reforço baseado em questões distintas. |

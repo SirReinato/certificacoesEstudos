@@ -3,7 +3,7 @@
  * Versão aprimorada com layout moderno e cards corrigidos
  */
 
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import { useTheme } from '../theme';
@@ -12,6 +12,7 @@ import { flashcardService, sessionService } from '../storage';
 import { ActivityHeatmap } from '../components/dashboard/ActivityHeatmap';
 import { RetentionChart } from '../components/dashboard/RetentionChart';
 import type { Flashcard } from '../types';
+import { examGuides, getStudyTrail, type ExamCode } from '../services/studyTrail';
 
 const PageHeader = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing[8]};
@@ -283,11 +284,13 @@ const LoadingSkeleton = styled.div`
 export function Dashboard() {
   const theme = useTheme();
   const { contents, stats } = useLibrary();
+  const [params, setParams] = useSearchParams();
+  const exam: ExamCode = params.get('exam') === 'AI-103' ? 'AI-103' : 'AI-200';
+  const [trailCards, setTrailCards] = useState<Flashcard[] | null>(null);
   const [queue, setQueue] = useState<{ due: Flashcard[]; fresh: Flashcard[]; next?: string } | null>(null);
   const [streak, setStreak] = useState(0);
   const [totalStats, setTotalStats] = useState({ totalSessions: 0, totalCards: 0, totalTime: 0, avgAccuracy: 0 });
   const [recentActivity, setRecentActivity] = useState<Array<{title: string; time: string; icon: string; bg: string; color: string}>>([]);
-  const [overallProgress, setOverallProgress] = useState(0);
   const [dashboardLoading, setDashboardLoading] = useState(true);
 
   useEffect(() => {
@@ -320,11 +323,6 @@ export function Dashboard() {
         ]);
         setStreak(streakData);
         setTotalStats(totalStatsData);
-
-        if (contents.length > 0) {
-          const avgMastery = contents.reduce((sum, c) => sum + c.mastery, 0) / contents.length;
-          setOverallProgress(Math.round(avgMastery));
-        }
 
         const sessions = await sessionService.getRecent(5);
         const activity = sessions.filter(s => s.cardsReviewed > 0).map((s) => ({
@@ -380,15 +378,30 @@ export function Dashboard() {
     },
   ];
 
-  const firstCard = queue?.due[0] ?? queue?.fresh[0];
+  useEffect(() => {
+    let active = true;
+    void flashcardService.getAll().then(cards => {
+      if (active) setTrailCards(cards);
+    }).catch(() => {
+      if (active) setTrailCards(null);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const trail = trailCards ? getStudyTrail(exam, contents, trailCards) : null;
+  const topic = trail?.difficulty ?? trail?.next;
+  const contentToPractice = topic?.materials[0]?.id ?? topic?.weak[0]?.contentId;
+  const overallProgress = trail ? Math.round(100 * trail.completed / trail.total) : 0;
+  const firstCard = queue?.due[0] ?? (trail?.difficulty ? undefined : queue?.fresh[0]);
   const focusContent = contents.find(content => content.id === firstCard?.contentId);
   const focusCards = [...(queue?.due ?? []), ...(queue?.fresh ?? [])]
     .filter(card => !focusContent || card.contentId === focusContent.id).slice(0, 40);
   const emptyLibrary = Boolean(queue && !firstCard && !queue.next && contents.length === 0);
   const focusPath = firstCard && focusContent
     ? '/estudo?content=' + encodeURIComponent(focusContent.id)
-    : emptyLibrary ? '/biblioteca/novo' : '/estudo';
-  const focusAction = firstCard ? 'Iniciar sessão' : emptyLibrary ? 'Adicionar material' : 'Abrir estudo diário';
+    : !firstCard && contentToPractice ? '/estudo?content=' + encodeURIComponent(contentToPractice)
+      : emptyLibrary ? '/biblioteca/novo' : '/estudo';
+  const focusAction = firstCard ? 'Iniciar sessão' : contentToPractice ? 'Abrir prática do tema' : emptyLibrary ? 'Adicionar material' : 'Abrir estudo diário';
 
   const renderSkeleton = (count: number) => (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: theme.spacing[4] }}>
@@ -430,7 +443,15 @@ export function Dashboard() {
             {' '}{queue?.due.length ? 'Comece pelos cartões com revisão pendente.' : 'Comece pelos cartões inéditos.'}
           </p>
         )}
-        {!firstCard && <p>{emptyLibrary ? 'Adicione um material para começar sua trilha.'
+        {!firstCard && topic && (
+          <>
+            <p><strong>{topic.title}</strong> · {trail?.difficulty ? 'Reforce esse tema após erros em questões distintas.' : 'Próxima habilidade da trilha.'}</p>
+            <p>{topic.task}</p>
+            <SectionLink to={topic.url} target="_blank" rel="noreferrer">Ler no Microsoft Learn</SectionLink>
+            {' · '}
+          </>
+        )}
+        {!firstCard && !topic && <p>{emptyLibrary ? 'Adicione um material para começar sua trilha.'
           : queue ? 'Nenhum cartão disponível agora.' : 'Abra o estudo diário para conferir a fila.'}</p>}
         {queue?.next && <p>Próxima revisão agendada para{' '}
           <time dateTime={queue.next}>{new Date(queue.next).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</time>.
@@ -468,7 +489,13 @@ export function Dashboard() {
 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))', gap: theme.spacing[6], marginBottom: theme.spacing[8] }}>
         <ProgressSection>
           <ProgressHeader>
-            <ProgressTitle>Progresso Geral AI-200</ProgressTitle>
+            <ProgressTitle>Trilha oficial</ProgressTitle>
+            <label>Exame{' '}
+              <select value={exam} onChange={event => setParams({ exam: event.target.value }, { replace: true })}>
+                <option>AI-200</option>
+                <option>AI-103</option>
+              </select>
+            </label>
             <span style={{ fontSize: theme.fontSizes.lg, fontWeight: theme.fontWeights.bold, color: theme.colors.brand.primary }}>
               {overallProgress}%
             </span>
@@ -477,8 +504,8 @@ export function Dashboard() {
             <ProgressFill progress={overallProgress} />
           </ProgressBar>
           <ProgressStats>
-            <span>Módulos concluídos: {Math.round(overallProgress / 10)} de 12</span>
-            <span>Próxima meta: {Math.ceil(overallProgress / 10) * 10}%</span>
+            <span>{trail ? `${trail.completed} de ${trail.total} temas confirmados` : 'Progresso indisponível'}</span>
+            <SectionLink to={examGuides[exam]} target="_blank" rel="noreferrer">Guia do {exam}</SectionLink>
           </ProgressStats>
         </ProgressSection>
 

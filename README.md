@@ -52,3 +52,5 @@ O build usa `VITE_MANAGED_AI=true`, `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KE
 Na Home, **Estudar agora** abre o tema da primeira revisão pendente ou dos primeiros cartões novos e mostra o horário da próxima revisão agendada.
 
 Cartões novos voltam em 1 minuto após erro ou 10 minutos após Bom. Erros em cartões de revisão voltam em 10 minutos. A migração Supabase 20261202_review_stage.sql é necessária antes de usar a nova revisão com o banco remoto.
+
+A trilha da Home alterna entre AI-200 e AI-103. Um tema avança após duas questões dele chegarem à segunda revisão espaçada. Os temas são uma seleção guiada, com acesso ao guia completo do exame.

@@ -16,4 +16,9 @@ test('Home usa uma única ação e indica que a biblioteca está vazia', async (
   await expect(page.getByRole('link', { name: 'Adicionar material' })).toHaveAttribute('href', '/biblioteca/novo');
   await expect(page.getByText('Ponto de Atenção')).toHaveCount(0);
   await expect(page.getByText('Azure Functions - Triggers e Bindings')).toHaveCount(0);
+  const reading = page.getByRole('link', { name: 'Ler no Microsoft Learn' });
+  await expect(reading).toHaveAttribute('href', /container-registry/);
+  await page.getByLabel('Exame').selectOption('AI-103');
+  await expect(reading).toHaveAttribute('href', /foundry/);
+  await expect(page.getByRole('link', { name: 'Guia do AI-103' })).toHaveAttribute('href', /study-guides\/ai-103$/);
 });
