@@ -8,10 +8,10 @@ import { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import { useTheme } from '../theme';
 import { useLibrary } from '../hooks';
-import { sessionService } from '../storage';
+import { flashcardService, sessionService } from '../storage';
 import { ActivityHeatmap } from '../components/dashboard/ActivityHeatmap';
 import { RetentionChart } from '../components/dashboard/RetentionChart';
-import { AIMentor } from '../components/dashboard/AIMentor';
+import type { Flashcard } from '../types';
 
 const PageHeader = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing[8]};
@@ -177,6 +177,15 @@ const ProgressSection = styled.div`
   box-shadow: ${({ theme }) => theme.shadows.sm};
 `;
 
+const StudyFocusStl = styled(ProgressSection)`
+  margin-bottom: ${({ theme }) => theme.spacing[8]};
+  border-color: ${({ theme }) => theme.colors.brand.primary};
+
+  p {
+    margin: ${({ theme }) => theme.spacing[2]} 0 ${({ theme }) => theme.spacing[4]};
+  }
+`;
+
 const ProgressHeader = styled.div`
   display: flex;
   align-items: center;
@@ -274,11 +283,32 @@ const LoadingSkeleton = styled.div`
 export function Dashboard() {
   const theme = useTheme();
   const { contents, stats } = useLibrary();
+  const [queue, setQueue] = useState<{ due: Flashcard[]; fresh: Flashcard[]; next?: string } | null>(null);
   const [streak, setStreak] = useState(0);
   const [totalStats, setTotalStats] = useState({ totalSessions: 0, totalCards: 0, totalTime: 0, avgAccuracy: 0 });
   const [recentActivity, setRecentActivity] = useState<Array<{title: string; time: string; icon: string; bg: string; color: string}>>([]);
   const [overallProgress, setOverallProgress] = useState(0);
   const [dashboardLoading, setDashboardLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      const now = new Date().toISOString();
+      try {
+        const [due, fresh, upcoming] = await Promise.all([
+          flashcardService.getDue(40, undefined, now),
+          flashcardService.getNewCards(undefined, 40),
+          flashcardService.getUpcoming(undefined, now, 1),
+        ]);
+        if (active) setQueue({ due, fresh, next: upcoming[0]?.nextReview });
+      } catch {
+        if (active) setQueue(null);
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
 
   useEffect(() => {
     const loadDashboardData = async () => {
@@ -297,7 +327,7 @@ export function Dashboard() {
         }
 
         const sessions = await sessionService.getRecent(5);
-        const activity = sessions.map((s) => ({
+        const activity = sessions.filter(s => s.cardsReviewed > 0).map((s) => ({
           title: "Completou sessão de revisão (" + s.cardsReviewed + " cards)",
           time: new Date(s.startedAt).toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
           icon: '✅',
@@ -335,13 +365,6 @@ export function Dashboard() {
       bg: theme.gradients.brand.primary,
     },
     {
-      path: '/estudo',
-      title: 'Iniciar Sessão de Estudo',
-      desc: 'Revise seus flashcards com repetição espaçada (SM-2)',
-      icon: '🎯',
-      bg: theme.gradients.success.primary,
-    },
-    {
       path: '/biblioteca',
       title: 'Gerenciar Biblioteca',
       desc: 'Organize, edite ou remova seus conteúdos e flashcards',
@@ -356,6 +379,16 @@ export function Dashboard() {
       bg: 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)',
     },
   ];
+
+  const firstCard = queue?.due[0] ?? queue?.fresh[0];
+  const focusContent = contents.find(content => content.id === firstCard?.contentId);
+  const focusCards = [...(queue?.due ?? []), ...(queue?.fresh ?? [])]
+    .filter(card => !focusContent || card.contentId === focusContent.id).slice(0, 40);
+  const emptyLibrary = Boolean(queue && !firstCard && !queue.next && contents.length === 0);
+  const focusPath = firstCard && focusContent
+    ? '/estudo?content=' + encodeURIComponent(focusContent.id)
+    : emptyLibrary ? '/biblioteca/novo' : '/estudo';
+  const focusAction = firstCard ? 'Iniciar sessão' : emptyLibrary ? 'Adicionar material' : 'Abrir estudo diário';
 
   const renderSkeleton = (count: number) => (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: theme.spacing[4] }}>
@@ -388,6 +421,23 @@ export function Dashboard() {
         <Subtitle>Acompanhe seu progresso nas certificações Microsoft Azure</Subtitle>
       </PageHeader>
 
+      <StudyFocusStl aria-labelledby="study-focus-title">
+        <SectionTitle id="study-focus-title">Estudar agora</SectionTitle>
+        {firstCard && (
+          <p>
+            <strong>{focusContent?.title ?? 'Sessão diária'}</strong>
+            {' · '}{focusCards.length} questões na fila · cerca de {Math.max(1, Math.ceil(focusCards.length * 0.75))} min.
+            {' '}{queue?.due.length ? 'Comece pelos cartões com revisão pendente.' : 'Comece pelos cartões inéditos.'}
+          </p>
+        )}
+        {!firstCard && <p>{emptyLibrary ? 'Adicione um material para começar sua trilha.'
+          : queue ? 'Nenhum cartão disponível agora.' : 'Abra o estudo diário para conferir a fila.'}</p>}
+        {queue?.next && <p>Próxima revisão agendada para{' '}
+          <time dateTime={queue.next}>{new Date(queue.next).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</time>.
+        </p>}
+        <SectionLink to={focusPath}>{focusAction}</SectionLink>
+      </StudyFocusStl>
+
       <StatsGrid>
         {statsCards.map((stat) => (
           <StatCard key={stat.label}>
@@ -415,9 +465,7 @@ export function Dashboard() {
         </QuickActions>
       </Section>
 
-      <AIMentor />
-
-<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: theme.spacing[6], marginBottom: theme.spacing[8] }}>
+<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))', gap: theme.spacing[6], marginBottom: theme.spacing[8] }}>
         <ProgressSection>
           <ProgressHeader>
             <ProgressTitle>Progresso Geral AI-200</ProgressTitle>
@@ -434,35 +482,9 @@ export function Dashboard() {
           </ProgressStats>
         </ProgressSection>
 
-        <div style={{ background: theme.colors.background.primary, border: '1px solid ' + theme.colors.border.primary, borderRadius: theme.radii.lg, padding: theme.spacing[6], boxShadow: theme.shadows.sm }}>
-          <ProgressHeader>
-            <ProgressTitle>Próxima Revisão</ProgressTitle>
-            <span style={{ fontSize: theme.fontSizes.sm, color: theme.colors.text.tertiary }}>
-              {0} cards vencidos
-            </span>
-          </ProgressHeader>
-          <div style={{ marginBottom: theme.spacing[4] }}>
-            <div style={{ fontSize: theme.fontSizes.sm, color: theme.colors.text.secondary, marginBottom: theme.spacing[1] }}>
-              Azure App Service - Conceitos fundamentais
-            </div>
-            <ProgressBar>
-              <ProgressFill progress={40} />
-            </ProgressBar>
-          </div >
-          <div>
-            <div style={{ fontSize: theme.fontSizes.sm, color: theme.colors.text.secondary, marginBottom: theme.spacing[1] }}>
-              Azure Functions - Triggers e Bindings
-            </div>
-            <ProgressBar>
-              <ProgressFill progress={15} />
-            </ProgressBar>
-          </div>
-        </div>
       </div>
 
-      <AIMentor />
-
-<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: theme.spacing[6], marginBottom: theme.spacing[8] }}>
+<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))', gap: theme.spacing[6], marginBottom: theme.spacing[8] }}>
         <ActivityHeatmap />
         <RetentionChart />
       </div>

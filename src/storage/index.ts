@@ -343,16 +343,18 @@ export const flashcardService = {
     return Boolean(data?.length);
   },
 
-  async getUpcoming(contentId: string, now: string, limit: number): Promise<Flashcard[]> {
-    const { data, error } = await supabase
+  async getUpcoming(contentId: string | undefined, now: string, limit: number): Promise<Flashcard[]> {
+    let query = supabase
       .from('flashcards')
       .select('*')
-      .eq('content_id', contentId)
+      .or(reviewedFlashcardFilter)
       .gt('next_review', now)
       .order('next_review', { ascending: true })
       .order('id', { ascending: true })
       .limit(limit);
 
+    if (contentId) query = query.eq('content_id', contentId);
+    const { data, error } = await query;
     if (error) throw new Error(`Falha ao buscar próximas revisões: ${error.message}`);
     return (data || []).map(toFlashcard);
   },
