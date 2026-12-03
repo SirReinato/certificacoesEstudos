@@ -50,3 +50,5 @@ O sumário da apostila abre seções individuais, e **Continuar questões** fica
 O build usa `VITE_MANAGED_AI=true`, `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. O Worker usa o mesmo projeto Supabase para validar a sessão e guarda `GEMINI_API_KEY` e `NVIDIA_API_KEY` em Secrets. Configure os segredos no ambiente em que a versão será publicada. Cadastre `AI_ALLOWED_EMAILS` como segredo com os e-mails autorizados separados por vírgula. O Worker só autoriza e-mails confirmados pelo Supabase e bloqueia toda geração gerenciada se a lista estiver vazia. Rode `node --test tests/worker-ai.test.mjs` para testar o contrato das rotas.
 
 Na Home, **Estudar agora** abre o tema da primeira revisão pendente ou dos primeiros cartões novos e mostra o horário da próxima revisão agendada.
+
+Cartões novos voltam em 1 minuto após erro ou 10 minutos após Bom. Erros em cartões de revisão voltam em 10 minutos. A migração Supabase 20261202_review_stage.sql é necessária antes de usar a nova revisão com o banco remoto.

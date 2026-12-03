@@ -13,7 +13,7 @@ import { ExamTrapCallout } from '../components/study/ExamTrapCallout';
 import { DecisionMatrix } from '../components/study/DecisionMatrix';
 import { MultipleChoiceCard } from '../components/study/MultipleChoiceCard';
 import type { StudyGuideSection } from '../types';
-import { calculateSM2, formatReviewInterval, type CardRating } from '../utils/sm2';
+import { scheduleReview, type CardRating } from '../utils/sm2';
 
 const PageHeader = styled.div`
   display: flex;
@@ -484,7 +484,8 @@ function StudySessionPage({ contentId }: { contentId?: string }) {
     endSession, 
     currentCard, 
     progress, 
-    isFinished 
+    isFinished,
+    nextReturn,
   } = useStudySession();
 
   const [flipped, setFlipped] = useState(false);
@@ -592,8 +593,7 @@ function StudySessionPage({ contentId }: { contentId?: string }) {
 
   const getReviewInterval = (rating: CardRating) => {
     if (!currentCard || session.practice) return undefined;
-    const { interval } = calculateSM2(rating, currentCard.interval, currentCard.easeFactor, currentCard.repetitions);
-    return formatReviewInterval(interval);
+    return scheduleReview(currentCard, rating).label;
   };
 
   // Atalhos de teclado: Espaço vira a carta; 1-4 avaliam (somente com a resposta visível)
@@ -660,7 +660,8 @@ function StudySessionPage({ contentId }: { contentId?: string }) {
             </EmptyDesc>
             {startError && <p role="alert">Não foi possível carregar suas questões. Tente novamente.</p>}
             <StudyActions>
-              <PrimaryButton disabled={starting} onClick={() => void handleStart(true)}>Praticar agora</PrimaryButton>
+              <PrimaryButton disabled={starting} onClick={() => void handleStart()}>Verificar fila</PrimaryButton>
+              {contentId && <PrimaryButton disabled={starting} onClick={() => void handleStart(true)}>Praticar agora</PrimaryButton>}
               {studyGuide.length > 0 && <PrimaryButton onClick={openGuide}>Ler apostila (30%)</PrimaryButton>}
               <Link to="/biblioteca">Voltar à biblioteca</Link>
             </StudyActions>
@@ -823,6 +824,20 @@ function StudySessionPage({ contentId }: { contentId?: string }) {
           <PrimaryButton onClick={() => setFinalized(false)}>Voltar ao estudo</PrimaryButton>
         </SessionComplete>
       </div>
+    );
+  }
+
+  if (!currentCard && nextReturn) {
+    return (
+      <EmptyState>
+        <EmptyTitle>Aguardando os próximos cartões</EmptyTitle>
+        <EmptyDesc role="status">
+          {session.waiting.length} na fila. Próximo retorno às{' '}
+          <time dateTime={nextReturn}>{new Date(nextReturn).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>.
+        </EmptyDesc>
+        {endError && <EmptyDesc role="alert">Não foi possível salvar o histórico. Tente novamente.</EmptyDesc>}
+        <PrimaryButton disabled={ending} onClick={() => void finishSession()}>Encerrar por hoje</PrimaryButton>
+      </EmptyState>
     );
   }
 

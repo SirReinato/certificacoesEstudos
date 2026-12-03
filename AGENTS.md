@@ -368,9 +368,9 @@ O backend SQLite armazena as seguintes entidades centrais:
    - **Encerrar por hoje** salva o início e o fim, o tempo em segundos, o tema da sessão focada e as contagens acumuladas no Supabase. A conclusão automática usa o mesmo fluxo. A tela Atividade aceita os campos legados de sessão. As consultas de data, ordem e sequência usam `started_at` para preservar a data original das sessões migradas.
 4. **Algoritmo de Repetição Espaçada (SM-2)**:
    - Na revisão de flashcards, o usuário avalia o cartão entre quatro notas:
-     - `again` (nota 0/1): Errou ou esqueceu completamente. O cartão volta uma vez no fim da fila da sessão, inclusive quando é o único.
+     - `again` (nota 0/1): Errou ou esqueceu completamente. O cartão volta em 1 minuto na aprendizagem e em 10 minutos no reaprendizado. A sessão espera o retorno sem reavaliar antes do prazo.
      - `hard` (nota 2/3): Lembrou com grande dificuldade (intervalo curto).
-     - `good` (nota 4): Lembrou no tempo adequado (padrão de avanço).
+     - `good` (nota 4): Lembrou no tempo adequado. O primeiro Bom de um cartão novo agenda 10 minutos, e o segundo leva à revisão no dia seguinte.
      - `easy` (nota 5): Dominou o conceito (avanço mais longo).
    - Os cálculos de repetição e intervalo encontram-se em `src/utils/sm2.ts`. Atalhos de teclado: `Espaço` vira o cartão, teclas `1`, `2`, `3` e `4` acionam a avaliação.
 
@@ -486,3 +486,5 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-11-26 | Agente IA | Restringe a IA gerenciada a contas Supabase com e-mail confirmado na lista privada do Worker. Corrige a configuração de builds de preview e mantém as credenciais fora dos previews automáticos. |
 
 | 2026-12-02 | Agente IA | SIR-274. A Home prioriza a fila real em um único destaque Estudar agora e informa o horário da próxima revisão. |
+
+| 2026-12-02 | Agente IA | SIR-275. Agenda aprendizagem e reaprendizagem em minutos no Supabase com review_stage e next_review. O histórico começa no primeiro cartão avaliado. |

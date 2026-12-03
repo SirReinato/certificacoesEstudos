@@ -3,6 +3,8 @@
  * Based on the SuperMemo-2 spaced repetition system.
  */
 
+import type { Flashcard } from '../types';
+
 export type CardRating = 'again' | 'hard' | 'good' | 'easy';
 
 export interface SM2Result {
@@ -25,7 +27,8 @@ export function calculateSM2(
   rating: CardRating,
   currentInterval: number,
   currentEaseFactor: number,
-  currentRepetitions: number
+  currentRepetitions: number,
+  now = new Date()
 ): SM2Result {
   let interval: number;
   let easeFactor = currentEaseFactor;
@@ -67,7 +70,7 @@ export function calculateSM2(
   }
 
   // Calculate next review date
-  const nextReviewDate = new Date();
+  const nextReviewDate = new Date(now);
   nextReviewDate.setDate(nextReviewDate.getDate() + interval);
   
   return {
@@ -81,4 +84,39 @@ export function calculateSM2(
 /** Exibe o intervalo usado pelo agendamento. */
 export function formatReviewInterval(interval: number): string {
   return interval === 1 ? '1 dia' : `${interval} dias`;
+}
+
+export function scheduleReview(card: Flashcard, rating: CardRating, now = new Date()) {
+  const isNew = !card.lastReviewed && !card.repetitions && !card.lapses;
+  const stage = card.reviewStage ?? (isNew ? 'learning' : null);
+  const previousDelay = card.lastReviewed
+    ? Date.parse(card.nextReview) - Date.parse(card.lastReviewed)
+    : 0;
+  const minutes = rating === 'again'
+    ? (stage === 'learning' ? 1 : 10)
+    : stage === 'learning' && (rating === 'hard' || (rating === 'good' && previousDelay < 600_000))
+      ? (rating === 'hard' ? 6 : 10)
+      : 0;
+  const reviewStage = minutes ? stage ?? 'relearning' : null;
+  const sm2 = calculateSM2(rating, card.interval, card.easeFactor, card.repetitions, now);
+  const schedule = minutes ? {
+    interval: card.interval,
+    easeFactor: card.easeFactor,
+    repetitions: reviewStage === 'relearning' ? 0 : card.repetitions,
+    nextReview: new Date(now.getTime() + minutes * 60_000).toISOString(),
+  } : rating === 'easy' && stage === 'learning' ? {
+    ...sm2,
+    interval: 4,
+    nextReview: new Date(now.getTime() + 4 * 86_400_000).toISOString(),
+  } : sm2;
+
+  return {
+    update: {
+      ...schedule,
+      reviewStage,
+      lastReviewed: now.toISOString(),
+      lapses: card.lapses + (rating === 'again' ? 1 : 0),
+    },
+    label: minutes ? `${minutes} min` : formatReviewInterval(schedule.interval),
+  };
 }

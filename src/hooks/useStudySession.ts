@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { flashcardService, sessionService } from '../storage';
-import { calculateSM2, type CardRating } from '../utils/sm2';
+import { scheduleReview, type CardRating } from '../utils/sm2';
 import type { Flashcard } from '../types';
 
 type StartResult =
@@ -13,6 +13,8 @@ export function useStudySession() {
     id: string | null;
     practice: boolean;
     cards: Flashcard[];
+    waiting: Flashcard[];
+    contentId?: string;
     currentIndex: number;
     correctCount: number;
     againCount: number;
@@ -21,6 +23,7 @@ export function useStudySession() {
     id: null,
     practice: false,
     cards: [],
+    waiting: [],
     currentIndex: 0,
     correctCount: 0,
     againCount: 0,
@@ -45,30 +48,20 @@ export function useStudySession() {
     let cards = Array.from(byId.values()).slice(0, limit);
     let isPractice = false;
 
-    if (cards.length === 0 && contentId) {
+    if (cards.length === 0) {
       const upcoming = await flashcardService.getUpcoming(contentId, now, practice ? limit : 1);
       if (upcoming.length > 0) {
-        if (!practice) return { status: 'scheduled', nextReview: upcoming[0].nextReview };
+        if (!practice || !contentId) return { status: 'scheduled', nextReview: upcoming[0].nextReview };
         cards = upcoming;
         isPractice = true;
       }
     }
     if (cards.length === 0) return { status: 'empty' };
 
-    const sessionId = isPractice ? null : await sessionService.create({
-      date: now.split('T')[0],
-      cardsReviewed: 0,
-      cardsCorrect: 0,
-      cardsAgain: 0,
-      timeSpent: 0,
-      startedAt: now,
-      startTime: now,
-      contentId,
-      contentIds: contentId ? [contentId] : [],
-    });
-
     setSession({
-      id: sessionId,
+      id: null,
+      contentId,
+      waiting: [],
       practice: isPractice,
       cards,
       currentIndex: 0,
@@ -91,22 +84,27 @@ export function useStudySession() {
     try {
       let reviewedCard = currentCard;
       if (!session.practice) {
-        const update = {
-          ...calculateSM2(rating, currentCard.interval, currentCard.easeFactor, currentCard.repetitions),
-          lastReviewed: new Date().toISOString(),
-          lapses: currentCard.lapses + (rating === 'again' ? 1 : 0),
-        };
+        const { update } = scheduleReview(currentCard, rating);
         await flashcardService.update(currentCard.id, update);
         reviewedCard = { ...currentCard, ...update };
       }
 
       const correctCount = session.correctCount + (rating !== 'again' ? 1 : 0);
       const againCount = session.againCount + (rating === 'again' ? 1 : 0);
-      if (session.id) {
-        const timeSpent = Math.max(0, Math.floor((Date.now() - (session.startTime ?? Date.now())) / 1000));
+      let sessionId = session.id;
+      if (!session.practice) {
+        const startedAt = new Date(session.startTime ?? Date.now()).toISOString();
+        const timeSpent = Math.max(0, Math.floor((Date.now() - Date.parse(startedAt)) / 1000));
         const cardsReviewed = session.currentIndex + 1;
         try {
-          await sessionService.update(session.id, {
+          if (!sessionId) {
+            sessionId = await sessionService.create({
+              date: startedAt.split('T')[0], startedAt, startTime: startedAt,
+              contentId: session.contentId, contentIds: session.contentId ? [session.contentId] : [],
+              cardsReviewed, cardsCorrect: correctCount, cardsAgain: againCount, timeSpent,
+              accuracy: correctCount / cardsReviewed,
+            });
+          } else await sessionService.update(sessionId, {
             cardsReviewed,
             cardsCorrect: correctCount,
             cardsAgain: againCount,
@@ -120,15 +118,16 @@ export function useStudySession() {
         }
       }
 
-      // A segunda tentativa já tem uma ocorrência anterior na fila.
-      const alreadyRepeated = session.cards.slice(0, session.currentIndex).some(card => card.id === currentCard.id);
-      setSession({
-        ...session,
-        cards: rating === 'again' && !alreadyRepeated ? [...session.cards, reviewedCard] : session.cards,
-        currentIndex: session.currentIndex + 1,
+      setSession(previous => ({
+        ...previous,
+        id: sessionId,
+        waiting: !previous.practice && reviewedCard.reviewStage
+          ? [...previous.waiting, reviewedCard].sort((a, b) => Date.parse(a.nextReview) - Date.parse(b.nextReview))
+          : previous.waiting,
+        currentIndex: previous.currentIndex + 1,
         correctCount,
         againCount,
-      });
+      }));
       setIsAnswerVisible(false);
       return true;
     } finally {
@@ -138,21 +137,50 @@ export function useStudySession() {
   };
 
   const endSession = useCallback(async () => {
-    if (!session.id) return;
+    if (session.practice || !session.currentIndex) return;
     const endedAt = new Date();
     const timeSpent = Math.max(0, Math.floor((endedAt.getTime() - (session.startTime ?? endedAt.getTime())) / 1000));
-    await sessionService.update(session.id, {
+    const summary = {
       endTime: endedAt.toISOString(),
       timeSpent,
       cardsReviewed: session.currentIndex,
       cardsCorrect: session.correctCount,
       cardsAgain: session.againCount,
-      accuracy: session.currentIndex ? session.correctCount / session.currentIndex : 0,
-    });
+      accuracy: session.correctCount / session.currentIndex,
+    };
+    if (session.id) {
+      await sessionService.update(session.id, summary);
+    } else {
+      const startedAt = new Date(session.startTime ?? endedAt.getTime()).toISOString();
+      await sessionService.create({
+        ...summary, date: startedAt.split('T')[0], startedAt, startTime: startedAt,
+        contentId: session.contentId, contentIds: session.contentId ? [session.contentId] : [],
+      });
+    }
     setHistoryPending(false);
   }, [session]);
 
+  const nextReturn = session.waiting[0]?.nextReview;
+  useEffect(() => {
+    if (!nextReturn || isGrading) return;
+    const timer = window.setTimeout(() => {
+      const now = Date.now();
+      setSession(previous => {
+        const ready = previous.waiting.filter(card => Date.parse(card.nextReview) <= now);
+        if (ready.length === 0) return previous;
+        const insertion = Math.min(previous.currentIndex + 1, previous.cards.length);
+        return {
+          ...previous,
+          cards: [...previous.cards.slice(0, insertion), ...ready, ...previous.cards.slice(insertion)],
+          waiting: previous.waiting.filter(card => Date.parse(card.nextReview) > now),
+        };
+      });
+    }, Math.max(0, Date.parse(nextReturn) - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [nextReturn, isGrading]);
+
   return {
+    nextReturn,
     session,
     isAnswerVisible,
     isGrading,
@@ -165,6 +193,6 @@ export function useStudySession() {
     progress: session.cards.length > 0 
       ? (session.currentIndex / session.cards.length) * 100 
       : 0,
-    isFinished: session.cards.length > 0 && session.currentIndex >= session.cards.length,
+    isFinished: session.cards.length > 0 && session.currentIndex >= session.cards.length && session.waiting.length === 0,
   };
 }

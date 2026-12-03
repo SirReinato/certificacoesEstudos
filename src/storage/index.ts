@@ -67,6 +67,7 @@ function toFlashcard(row: Record<string, unknown>): Flashcard {
     easeFactor: Number(row.ease_factor ?? 2.5),
     interval: Number(row.interval ?? 0),
     repetitions: Number(row.repetitions ?? 0),
+    reviewStage: row.review_stage === 'learning' || row.review_stage === 'relearning' ? row.review_stage : null,
     nextReview: row.next_review ? String(row.next_review) : new Date().toISOString(),
     lastReviewed: row.last_reviewed ? String(row.last_reviewed) : undefined,
     lapses: Number(row.lapses ?? 0),
@@ -89,6 +90,7 @@ function fromFlashcard(fc: Partial<Flashcard>, userId: string): Record<string, u
   if (fc.easeFactor !== undefined) row.ease_factor = fc.easeFactor;
   if (fc.interval !== undefined) row.interval = fc.interval;
   if (fc.repetitions !== undefined) row.repetitions = fc.repetitions;
+  if (fc.reviewStage !== undefined) row.review_stage = fc.reviewStage;
   if (fc.nextReview !== undefined) row.next_review = fc.nextReview;
   if (fc.lastReviewed !== undefined) row.last_reviewed = fc.lastReviewed;
   if (fc.lapses !== undefined) row.lapses = fc.lapses;

@@ -104,6 +104,7 @@ export interface Flashcard {
   easeFactor: number;     // default 2.5
   interval: number;       // dias
   repetitions: number;    // quantas vezes revisado
+  reviewStage?: 'learning' | 'relearning' | null;
   nextReview: string;     // ISO date
   lastReviewed?: string;  // ISO date
   lapses: number;         // quantas vezes errou

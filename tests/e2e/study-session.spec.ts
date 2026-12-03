@@ -35,6 +35,10 @@ async function mockStudy(page: Page, cards: ReturnType<typeof card>[], guide: ob
     if (pathname.endsWith('/rest/v1/contents')) json = [{ id: 'tema', title: 'Azure', source: { type: 'text' }, study_guide: guide }];
     if (pathname.endsWith('/rest/v1/study_sessions')) {
       if (method === 'POST') {
+        if (rejectSessionUpdate) {
+          rejectSessionUpdate = false;
+          return route.fulfill({ status: 500, json: { message: 'Falha simulada' } });
+        }
         const id = String(sessions.length + 1);
         sessions.push({ id, ...request.postDataJSON() });
         json = { id };
@@ -151,37 +155,44 @@ test('tema sem cartões apresenta uma mensagem própria', async ({ page }) => {
   await expect(page.getByRole('button', { name: /praticar agora/i })).toHaveCount(0);
 });
 
-test('múltipla escolha errada volta depois da próxima questão e mostra o prazo salvo', async ({ page }) => {
+test('erro retorna no mesmo dia e acerto inicial consolida após dez minutos', async ({ page }) => {
   const { updates } = await mockStudy(page, [card('1', 'Primeira'), card('2', 'Segunda')]);
+  await page.clock.install({ time: new Date(today) });
   await startTopic(page);
   await page.getByRole('button', { name: /outra opção/i }).click();
   const wrong = page.getByRole('button', { name: /errei/i });
-  await expect(wrong).toContainText('1 dia');
+  await expect(wrong).toContainText('1 min');
   await wrong.click();
   await expect(page.getByRole('heading', { name: 'Segunda' })).toBeVisible();
   await gradeGood(page);
+  await expect(page.getByRole('heading', { name: /aguardando/i })).toBeVisible();
+  expect(updates[0]).toMatchObject({ review_stage: 'learning', lapses: 1 });
+  await page.clock.fastForward(61_000);
   await expect(page.getByRole('heading', { name: 'Primeira' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /opção correta/i })).toBeEnabled();
   await gradeGood(page);
-  await expect.poll(() => updates.length).toBe(3);
-  expect(updates[0]).toMatchObject({ interval: 1, next_review: tomorrow, lapses: 1 });
+  await expect(page.getByRole('heading', { name: /aguardando/i })).toBeVisible();
+  await page.clock.fastForward(10 * 60_000);
+  await expect(page.getByRole('heading', { name: 'Segunda' })).toBeVisible();
+  await gradeGood(page);
+  await expect.poll(() => updates[3]).toMatchObject({ interval: 1, review_stage: null });
 });
 
-test('cartão de virar reaparece uma vez e preserva o atalho de avaliação', async ({ page }) => {
-  const { updates } = await mockStudy(page, [card('1', 'Questão de virar', { format: 'flip' })]);
+test('cartão em reaprendizado continua agendado após recarregar', async ({ page }) => {
+  const { updates } = await mockStudy(page, [
+    card('1', 'Questão de virar', { format: 'flip', last_reviewed: yesterday, repetitions: 2, interval: 6 }),
+  ]);
   await startTopic(page);
-  await expect(page.getByRole('button', { name: 'Virar card' })).toBeVisible();
   await page.getByRole('button', { name: 'Virar card' }).focus();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('button', { name: /novamente/i })).toContainText('1 dia');
+  await expect(page.getByRole('button', { name: /novamente/i })).toContainText('10 min');
   await page.keyboard.press('1');
-  await expect(page.getByText('2 / 2', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /novamente/i })).toHaveCount(0);
-  await page.keyboard.press('Space');
-  await page.keyboard.press('1');
-  await expect(page.getByText('2 / 2', { exact: true })).toHaveCount(0);
-  expect(updates).toHaveLength(2);
-  expect(updates[1]).toMatchObject({ interval: 1, lapses: 2 });
+  await expect(page.getByRole('heading', { name: /aguardando/i })).toBeVisible();
+  expect(updates[0]).toMatchObject({ next_review: '2026-11-26T15:10:00.000Z', review_stage: 'relearning' });
+  await startTopic(page);
+  await expect(page.getByRole('heading', { name: 'Revisões em dia' })).toBeVisible();
+  await page.clock.setFixedTime(new Date('2026-11-26T15:10:00.000Z'));
+  await page.getByRole('button', { name: 'Verificar fila' }).click();
+  await expect(page.getByText('Questão de virar', { exact: true })).toBeVisible();
 });
 
 test('encerra sessão parcial, exibe atividade e retoma a questão sem nota', async ({ page }) => {
@@ -213,7 +224,8 @@ test('salva a avaliação mesmo se a atualização inicial do histórico falhar 
   const { updates, sessions, failNextSessionUpdate } = await mockStudy(page, [card('1', 'Última')]);
   await startTopic(page);
   failNextSessionUpdate();
-  await gradeGood(page);
+  await page.getByRole('button', { name: /opção correta/i }).click();
+  await page.getByRole('button', { name: /fácil/i }).click();
   await expect(page.getByRole('heading', { name: /sessão finalizada/i })).toBeVisible();
   expect(updates).toHaveLength(1);
   expect(sessions[0]).toMatchObject({ end_time: today, cards_reviewed: 1, cards_correct: 1, accuracy: 1 });
