@@ -99,6 +99,23 @@ async function gradeGood(page: Page) {
   await page.getByRole('button', { name: /bom/i }).click();
 }
 
+test('Home abre a fila anunciada em um clique e mantém contadores e atividade', async ({ page }) => {
+  await mockStudy(page, [
+    card('1', 'Revisão pendente', { last_reviewed: yesterday, repetitions: 2 }),
+    card('2', 'Questão nova de outro tema', { content_id: 'outro' }),
+  ]);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Atividade recente' })).toBeVisible();
+  await expect(page.getByText('Flashcards gerados', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Começar 2 questões' }).click();
+  await expect(page.getByRole('heading', { name: 'Revisão pendente' })).toBeVisible();
+  await gradeGood(page);
+  await expect(page.getByRole('heading', { name: 'Questão nova de outro tema' })).toBeVisible();
+  await page.getByRole('button', { name: 'Encerrar por hoje' }).click();
+  await page.getByRole('link', { name: 'Ver o próximo estudo' }).click();
+  await expect(page).toHaveURL(/#proximo-estudo$/);
+});
+
 test('retoma o tema pelos vencidos em ordem e depois os inéditos', async ({ page }) => {
   await mockStudy(page, [
     card('1', 'Inédita', { created_at: '2026-11-26T14:00:00.000Z' }),

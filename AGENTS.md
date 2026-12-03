@@ -366,6 +366,7 @@ O backend SQLite armazena as seguintes entidades centrais:
    - Na primeira visita, conteúdos com apostila abrem na leitura com sumário por tópico, parágrafos e um atalho para as questões. Ao voltar a um tema com avaliações gravadas, a tela oferece as questões primeiro e permite reabrir a apostila.
    - Em seguida, o usuário pratica as questões nos flashcards. A proporção orientadora do sistema é de aproximadamente **30% de tempo de leitura para 70% de prática de questões** (meta orientadora, sem cronômetro punitivo).
    - A fila automática da revisão diária e por tema traz até 40 questões. Revisões vencidas vêm em ordem de vencimento, seguidas por inéditas em ordem de importância, criação e ID. Histórico, repetições ou lapsos identificam questões já avaliadas.
+   - O destaque **Estudar agora** mostra a fila diária de até 40 questões e abre a primeira questão em um clique. A Home mantém os contadores e a atividade recente. A curadoria reutiliza um rascunho por usuário, exame e tema durante a navegação, com validade de até 24 horas. A leitura do Microsoft Learn é preparada em segundo plano e os cartões aguardam confirmação.
    - Um tema em dia informa a próxima revisão e oferece o treino extra **Praticar agora**, que preserva o agendamento dos cartões e fica fora do histórico de sessões.
    - **Encerrar por hoje** salva o início e o fim, o tempo em segundos, o tema da sessão focada e as contagens acumuladas no Supabase. A conclusão automática usa o mesmo fluxo e aguarda as etapas de aprendizagem. Sessões sem avaliação não geram histórico. A tela Atividade aceita os campos legados de sessão. As consultas de data, ordem e sequência usam `started_at` para preservar a data original das sessões migradas.
 4. **Algoritmo de Repetição Espaçada (SM-2)**:
@@ -494,3 +495,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-02 | Agente IA | A Home integra trilhas AI-200 e AI-103 com fontes Microsoft Learn, progresso por revisão e reforço baseado em questões distintas. |
 
 | 2026-12-02 | Agente IA | Curadoria oficial usa POST /api/ai/source com domínio Microsoft Learn fixo, reutiliza provedores de IA e guarda cartões apenas após confirmação. |
+| 2026-12-02 | Agente IA | A Home abre a fila diária em um clique, mantém atividade e contadores e prepara o próximo estudo oficial em segundo plano. |

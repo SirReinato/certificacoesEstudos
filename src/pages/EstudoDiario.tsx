@@ -468,10 +468,12 @@ const ratings = [
 export function EstudoDiario() {
   const [searchParams] = useSearchParams();
   const contentId = searchParams.get('content') || undefined;
-  return <StudySessionPage key={contentId ?? 'daily'} contentId={contentId} />;
+  const autoStart = searchParams.get('start') === '1';
+  const exam = searchParams.get('exam') === 'AI-103' ? 'AI-103' : 'AI-200';
+  return <StudySessionPage key={`${contentId ?? 'daily'}-${autoStart}`} contentId={contentId} autoStart={autoStart} exam={exam} />;
 }
 
-function StudySessionPage({ contentId }: { contentId?: string }) {
+function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; autoStart: boolean; exam: string }) {
   const theme = useTheme();
 
   const { 
@@ -504,6 +506,7 @@ function StudySessionPage({ contentId }: { contentId?: string }) {
   const [ending, setEnding] = useState(false);
   const [endError, setEndError] = useState(false);
   const finishing = useRef(false);
+  const autoStarted = useRef(false);
 
   useEffect(() => {
     if (!contentId) return;
@@ -516,13 +519,13 @@ function StudySessionPage({ contentId }: { contentId?: string }) {
       setContentTitle(content?.title ?? null);
       setStudyGuide(content?.studyGuide ?? []);
       setHasStoredPdf(content?.source.type === 'pdf' && content.source.pdfStored === true);
-      setShowGuide(!hasReviewed);
+      setShowGuide(!autoStart && !hasReviewed);
       setContentLoaded(true);
     });
     return () => {
       active = false;
     };
-  }, [contentId]);
+  }, [contentId, autoStart]);
 
   const finishSession = useCallback(async () => {
     if (finishing.current || isGrading) return;
@@ -547,8 +550,10 @@ function StudySessionPage({ contentId }: { contentId?: string }) {
     return () => window.clearTimeout(timer);
   }, [isFinished, isSessionActive, finishSession, isGrading, ending, endError]);
 
-  const handleStart = async (practice = false) => {
-    if (starting) return;
+  const startingRef = useRef(false);
+  const handleStart = useCallback(async (practice = false) => {
+    if (startingRef.current) return;
+    startingRef.current = true;
     setStarting(true);
     setStartError(false);
     try {
@@ -566,9 +571,16 @@ function StudySessionPage({ contentId }: { contentId?: string }) {
     } catch {
       setStartError(true);
     } finally {
+      startingRef.current = false;
       setStarting(false);
     }
-  };
+  }, [contentId, startSession]);
+
+  useEffect(() => {
+    if (!autoStart || !contentLoaded || autoStarted.current) return;
+    autoStarted.current = true;
+    void handleStart();
+  }, [autoStart, contentLoaded, handleStart]);
 
   const headerTitle = contentId
     ? `Estudo${contentTitle ? `: ${contentTitle}` : ''}`
@@ -821,7 +833,8 @@ function StudySessionPage({ contentId }: { contentId?: string }) {
               <CompleteStatLabel>Taxa de acerto</CompleteStatLabel>
             </CompleteStat>
           </CompleteStats>
-          <PrimaryButton onClick={() => setFinalized(false)}>Voltar ao estudo</PrimaryButton>
+          {autoStart ? <Link to={`/?exam=${exam}#proximo-estudo`}>Ver o próximo estudo</Link>
+            : <PrimaryButton onClick={() => setFinalized(false)}>Voltar ao estudo</PrimaryButton>}
         </SessionComplete>
       </div>
     );
@@ -885,6 +898,10 @@ function StudySessionPage({ contentId }: { contentId?: string }) {
         <PhaseIndicator>
           {session.practice ? 'Treino extra · agendamento preservado' : '✍️ Etapa 2 de 2 — Questões (70%) · recuperação ativa'}
         </PhaseIndicator>
+
+        {nextReturn && <p role="status">Uma questão volta nesta sessão às{' '}
+          <time dateTime={nextReturn}>{new Date(nextReturn).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>.
+        </p>}
 
         {currentCard.format === 'multiple-choice' && currentCard.options && currentCard.options.length >= 2 ? (
           <MultipleChoiceCard

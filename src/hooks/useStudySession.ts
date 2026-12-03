@@ -35,7 +35,7 @@ export function useStudySession() {
   const grading = useRef(false);
   const [historyPending, setHistoryPending] = useState(false);
 
-  const startSession = async (limit = 40, contentId?: string, practice = false): Promise<StartResult> => {
+  const startSession = useCallback(async (limit = 40, contentId?: string, practice = false): Promise<StartResult> => {
     const now = new Date().toISOString();
     const [dueCards, newCards] = await Promise.all([
       flashcardService.getDue(limit, contentId, now),
@@ -73,7 +73,7 @@ export function useStudySession() {
     setHistoryPending(false);
 
     return { status: 'started' };
-  };
+  }, []);
 
   const handleAnswer = async (rating: CardRating): Promise<boolean> => {
     const currentCard = session.cards[session.currentIndex];

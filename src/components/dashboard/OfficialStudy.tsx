@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { supabase } from '../../services/supabaseClient';
 import styled from 'styled-components';
 import { resolveAIConfig } from '../../hooks';
 import { prepareOfficialStudy, saveOfficialStudy } from '../../services/officialStudy';
@@ -17,28 +18,60 @@ const CurationStl = styled.div`
 `;
 
 type Topic = Parameters<typeof prepareOfficialStudy>[0];
+type Draft = Awaited<ReturnType<typeof prepareOfficialStudy>>;
 
-export function OfficialStudy({ topic, exam, onSaved }: { topic: Topic; exam: ExamCode; onSaved: () => void }) {
-  const [draft, setDraft] = useState<Awaited<ReturnType<typeof prepareOfficialStudy>> | null>(null);
+const prepared = new Map<string, { expiresAt: number; result: Promise<Draft | null> }>();
+const draftLifetime = 24 * 60 * 60 * 1000;
+
+function getDraft(key: string, topic: Topic, exam: ExamCode) {
+  const entry = prepared.get(key);
+  if (entry && entry.expiresAt > Date.now()) return entry.result;
+  const result = resolveAIConfig().then(({ config, hasCredentials }) =>
+    hasCredentials ? prepareOfficialStudy(topic, exam, config) : null);
+  prepared.set(key, { expiresAt: Date.now() + draftLifetime, result });
+  void result.then(draft => {
+    if (!draft) prepared.delete(key);
+  }, () => prepared.delete(key));
+  return result;
+}
+
+export function OfficialStudy({ topic, exam, openOnArrival, onSaved }: {
+  topic: Topic;
+  exam: ExamCode;
+  openOnArrival: boolean;
+  onSaved: () => void;
+}) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const cacheKey = useRef<string | null>(null);
+  const mounted = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
-  const prepare = async () => {
+  const prepare = useCallback(async () => {
     setBusy(true);
     setMessage('');
     try {
-      const { config, hasCredentials } = await resolveAIConfig();
-      if (!hasCredentials) {
-        setMessage('A curadoria usa a IA configurada no app. A leitura e o exercício acima já estão disponíveis.');
-        return;
-      }
-      setDraft(await prepareOfficialStudy(topic, exam, config));
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const key = `${session.user.id}:${exam}:${topic.id}`;
+      cacheKey.current = key;
+      const result = await getDraft(key, topic, exam);
+      if (!mounted.current) return;
+      if (result) setDraft(result);
+      else setMessage('Configure a IA para preparar a leitura aqui. O Microsoft Learn já está disponível.');
     } catch {
-      setMessage('A curadoria está indisponível agora. Use a leitura e o exercício acima ou tente de novo.');
+      if (mounted.current) setMessage('A preparação falhou. Abra o Microsoft Learn ou tente novamente.');
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
-  };
+  }, [exam, topic]);
+
+  const initialPrepare = useRef(prepare);
+  useEffect(() => {
+    mounted.current = true;
+    void initialPrepare.current();
+    return () => { mounted.current = false; };
+  }, []);
 
   const save = async () => {
     if (!draft) return;
@@ -46,7 +79,11 @@ export function OfficialStudy({ topic, exam, onSaved }: { topic: Topic; exam: Ex
     setMessage('');
     try {
       const count = await saveOfficialStudy(draft);
-      setDraft(null);
+      const savedDraft = { ...draft, cards: [] };
+      if (cacheKey.current) prepared.set(cacheKey.current, {
+        expiresAt: Date.now() + draftLifetime, result: Promise.resolve(savedDraft),
+      });
+      setDraft(savedDraft);
       setMessage(count === 1 ? '1 cartão adicionado à biblioteca.'
         : count ? `${count} cartões adicionados à biblioteca.` : 'Esses cartões já estão na biblioteca.');
       if (count) onSaved();
@@ -62,8 +99,10 @@ export function OfficialStudy({ topic, exam, onSaved }: { topic: Topic; exam: Ex
       {!draft && <button type="button" disabled={busy} onClick={() => void prepare()}>
         {busy ? 'Preparando reforço...' : 'Preparar reforço com IA'}
       </button>}
+      <p><a href={topic.url} target="_blank" rel="noreferrer">Ler no Microsoft Learn</a></p>
       {draft && (
-        <>
+        <details open={openOnArrival || undefined}>
+          <summary>Estudar o reforço preparado</summary>
           <h3>Reforço preparado</h3>
           {draft.reading && <p>{draft.reading.executiveSummary || draft.reading.content}</p>}
           <p>{topic.task}</p>
@@ -76,9 +115,9 @@ export function OfficialStudy({ topic, exam, onSaved }: { topic: Topic; exam: Ex
                 {busy ? 'Salvando...' : 'Salvar cartões na biblioteca'}
               </button>
             </>
-          ) : <p>A preparação não trouxe cartões novos para este tema.</p>}
+          ) : !message && <p>Sem cartões novos para adicionar.</p>}
           <p><a href={draft.content.source.url} target="_blank" rel="noreferrer">Fonte dos cartões no Microsoft Learn</a></p>
-        </>
+        </details>
       )}
       {message && <p role="status">{message}</p>}
     </CurationStl>

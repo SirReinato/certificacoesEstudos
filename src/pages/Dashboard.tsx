@@ -3,8 +3,8 @@
  * Versão aprimorada com layout moderno e cards corrigidos
  */
 
-import { Link, useSearchParams } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
 import styled from 'styled-components';
 import { useTheme } from '../theme';
 import { useLibrary } from '../hooks';
@@ -177,6 +177,20 @@ const ProgressSection = styled.div`
   border-radius: ${({ theme }) => theme.radii.lg};
   padding: ${({ theme }) => theme.spacing[6]};
   box-shadow: ${({ theme }) => theme.shadows.sm};
+`;
+
+const StartStudyLinkStl = styled(SectionLink)`
+  display: inline-block;
+  padding: ${({ theme }) => `${theme.spacing[3]} ${theme.spacing[5]}`};
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: ${({ theme }) => theme.colors.brand.primary};
+  color: ${({ theme }) => theme.colors.background.primary};
+  font-weight: ${({ theme }) => theme.fontWeights.bold};
+
+  &:hover, &:focus-visible {
+    color: ${({ theme }) => theme.colors.background.primary};
+    text-decoration: underline;
+  }
 `;
 
 const StudyFocusStl = styled(ProgressSection)`
@@ -391,18 +405,24 @@ export function Dashboard() {
 
   const trail = trailCards ? getStudyTrail(exam, contents, trailCards) : null;
   const topic = trail?.difficulty ?? trail?.next;
+  const nextStudyRef = useRef<HTMLDivElement>(null);
+  const { hash } = useLocation();
+  const openNextStudy = hash === '#proximo-estudo';
+  const hasNextStudy = Boolean(topic);
+  useEffect(() => {
+    if (openNextStudy && !dashboardLoading && hasNextStudy) nextStudyRef.current?.scrollIntoView();
+  }, [openNextStudy, dashboardLoading, hasNextStudy]);
   const contentToPractice = topic?.materials[0]?.id ?? topic?.weak[0]?.contentId;
   const overallProgress = trail ? Math.round(100 * trail.completed / trail.total) : 0;
-  const firstCard = queue?.due[0] ?? (trail?.difficulty ? undefined : queue?.fresh[0]);
+  const focusCards = [...new Map([...(queue?.due ?? []), ...(queue?.fresh ?? [])]
+    .map(card => [card.id, card])).values()].slice(0, 40);
+  const firstCard = focusCards[0];
   const focusContent = contents.find(content => content.id === firstCard?.contentId);
-  const focusCards = [...(queue?.due ?? []), ...(queue?.fresh ?? [])]
-    .filter(card => !focusContent || card.contentId === focusContent.id).slice(0, 40);
   const emptyLibrary = Boolean(queue && !firstCard && !queue.next && contents.length === 0);
-  const focusPath = firstCard && focusContent
-    ? '/estudo?content=' + encodeURIComponent(focusContent.id)
-    : !firstCard && contentToPractice ? '/estudo?content=' + encodeURIComponent(contentToPractice)
+  const focusPath = firstCard ? `/estudo?start=1&exam=${exam}`
+    : contentToPractice ? `/estudo?content=${encodeURIComponent(contentToPractice)}&start=1&exam=${exam}`
       : emptyLibrary ? '/biblioteca/novo' : '/estudo';
-  const focusAction = firstCard ? 'Iniciar sessão' : contentToPractice ? 'Abrir prática do tema' : emptyLibrary ? 'Adicionar material' : 'Abrir estudo diário';
+  const focusAction = firstCard ? `Começar ${focusCards.length} ${focusCards.length === 1 ? 'questão' : 'questões'}` : contentToPractice ? 'Abrir prática do tema' : emptyLibrary ? 'Adicionar material' : 'Abrir estudo diário';
 
   const renderSkeleton = (count: number) => (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: theme.spacing[4] }}>
@@ -439,7 +459,7 @@ export function Dashboard() {
         <SectionTitle id="study-focus-title">Estudar agora</SectionTitle>
         {firstCard && (
           <p>
-            <strong>{focusContent?.title ?? 'Sessão diária'}</strong>
+            <strong>{focusContent ? `Comece por ${focusContent.title}` : 'Sessão diária'}</strong>
             {' · '}{focusCards.length} questões na fila · cerca de {Math.max(1, Math.ceil(focusCards.length * 0.75))} min.
             {' '}{queue?.due.length ? 'Comece pelos cartões com revisão pendente.' : 'Comece pelos cartões inéditos.'}
           </p>
@@ -448,20 +468,23 @@ export function Dashboard() {
           <>
             <p><strong>{topic.title}</strong> · {trail?.difficulty ? 'Reforce esse tema após erros em questões distintas.' : 'Próxima habilidade da trilha.'}</p>
             <p>{topic.task}</p>
-            <SectionLink to={topic.url} target="_blank" rel="noreferrer">Ler no Microsoft Learn</SectionLink>
-            {' · '}
           </>
         )}
         {!firstCard && !topic && <p>{emptyLibrary ? 'Adicione um material para começar sua trilha.'
           : queue ? 'Nenhum cartão disponível agora.' : 'Abra o estudo diário para conferir a fila.'}</p>}
-        {queue?.next && <p>Próxima revisão agendada para{' '}
+        {queue?.next && <p>{!firstCard ? 'Fila em dia. ' : ''}Próxima revisão agendada para{' '}
           <time dateTime={queue.next}>{new Date(queue.next).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</time>.
         </p>}
-        <SectionLink to={focusPath}>{focusAction}</SectionLink>
-        {!firstCard && trail?.difficulty && Boolean(queue?.fresh.length) && (
-          <p><SectionLink to="/estudo">Ver também os cartões inéditos</SectionLink></p>
+        {firstCard ? <StartStudyLinkStl to={focusPath}>{focusAction}</StartStudyLinkStl>
+          : <SectionLink to={focusPath}>{focusAction}</SectionLink>}
+        {topic && (
+          <div id="proximo-estudo" ref={nextStudyRef}>
+            {firstCard && <p>Depois da sessão · <strong>{topic.title}</strong>
+              {trail?.difficulty && ` · Reforço após erros em ${topic.weak.length} questões diferentes`}
+            </p>}
+            <OfficialStudy key={exam + topic.id} topic={topic} exam={exam} openOnArrival={openNextStudy} onSaved={refresh} />
+          </div>
         )}
-        {!firstCard && topic && <OfficialStudy key={exam + topic.id} topic={topic} exam={exam} onSaved={refresh} />}
       </StudyFocusStl>
 
       <StatsGrid>
