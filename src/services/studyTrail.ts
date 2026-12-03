@@ -13,16 +13,16 @@ const tracks = {
   'AI-200': [
     { id: 'acr', title: 'Azure Container Registry', aliases: ['container registry', 'acr'], task: 'Explique registro, repositório e tag. Depois acompanhe o envio e a recuperação de uma imagem.', path: '/azure/container-registry/container-registry-get-started-docker-cli' },
     { id: 'containers', title: 'Azure Container Apps', aliases: ['container apps', 'keda'], task: 'Explique como uma revisão recebe tráfego e quando a aplicação deve escalar.', path: '/azure/container-apps/overview' },
-    { id: 'cosmos', title: 'Azure Cosmos DB para NoSQL', aliases: ['cosmos db'], task: 'Escolha uma chave de partição para um cenário e explique como ela afeta a consulta.', path: '/azure/cosmos-db/partitioning-overview' },
+    { id: 'cosmos', title: 'Azure Cosmos DB para NoSQL', aliases: ['cosmos db'], task: 'Escolha uma chave de partição para um cenário e explique como ela afeta a consulta.', path: '/azure/cosmos-db/partitioning' },
     { id: 'service-bus', title: 'Azure Service Bus', aliases: ['service bus'], task: 'Escolha entre fila e tópico para um cenário de mensageria.', path: '/azure/service-bus-messaging/service-bus-messaging-overview' },
     { id: 'key-vault', title: 'Azure Key Vault', aliases: ['key vault'], task: 'Explique como uma aplicação pode ler um segredo com identidade gerenciada.', path: '/azure/key-vault/general/overview' },
   ],
   'AI-103': [
-    { id: 'foundry', title: 'Projetos e modelos no Microsoft Foundry', aliases: ['azure ai foundry', 'microsoft foundry', 'foundry project'], task: 'Escolha um modelo e explique quais recursos o projeto precisa para executá-lo.', path: '/azure/ai-foundry/what-is-azure-ai-foundry' },
-    { id: 'agents', title: 'Agentes no Microsoft Foundry', aliases: ['agent service', 'agentes', 'agents'], task: 'Desenhe um agente com uma ferramenta e explique quando ele deve usá-la.', path: '/azure/ai-foundry/agents/overview' },
+    { id: 'foundry', title: 'Projetos e modelos no Microsoft Foundry', aliases: ['azure ai foundry', 'microsoft foundry', 'foundry project'], task: 'Escolha um modelo e explique quais recursos o projeto precisa para executá-lo.', path: '/azure/foundry/what-is-foundry' },
+    { id: 'agents', title: 'Agentes no Microsoft Foundry', aliases: ['agent service', 'agentes', 'agents'], task: 'Desenhe um agente com uma ferramenta e explique quando ele deve usá-la.', path: '/azure/foundry/agents/overview' },
     { id: 'vision', title: 'Visão computacional', aliases: ['computer vision', 'visão computacional', 'vision'], task: 'Escolha uma técnica para extrair informação visual e explique como validaria o resultado.', path: '/azure/ai-services/computer-vision/overview' },
     { id: 'language', title: 'Análise de texto', aliases: ['language service', 'text analysis', 'análise de texto'], task: 'Explique quando usar extração de entidades ou análise de sentimento.', path: '/azure/ai-services/language-service/overview' },
-    { id: 'extraction', title: 'Extração de informações', aliases: ['document intelligence', 'content understanding', 'extração de informações'], task: 'Escolha como extrair campos estruturados de um documento e testar a qualidade.', path: '/azure/ai-services/document-intelligence/overview' },
+    { id: 'extraction', title: 'Extração de informações', aliases: ['document intelligence', 'content understanding', 'extração de informações'], task: 'Escolha como extrair campos estruturados de um documento e testar a qualidade.', path: '/azure/ai-services/content-understanding/document/overview' },
   ],
 } as const;
 
