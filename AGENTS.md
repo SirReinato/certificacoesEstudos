@@ -490,3 +490,5 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-02 | Agente IA | SIR-275. Agenda aprendizagem e reaprendizagem em minutos no Supabase com review_stage e next_review. O histórico começa no primeiro cartão avaliado. |
 
 | 2026-12-02 | Agente IA | A Home integra trilhas AI-200 e AI-103 com fontes Microsoft Learn, progresso por revisão e reforço baseado em questões distintas. |
+
+| 2026-12-02 | Agente IA | Curadoria oficial usa POST /api/ai/source com domínio Microsoft Learn fixo, reutiliza provedores de IA e guarda cartões apenas após confirmação. |

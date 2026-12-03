@@ -11,6 +11,7 @@ import { useLibrary } from '../hooks';
 import { flashcardService, sessionService } from '../storage';
 import { ActivityHeatmap } from '../components/dashboard/ActivityHeatmap';
 import { RetentionChart } from '../components/dashboard/RetentionChart';
+import { OfficialStudy } from '../components/dashboard/OfficialStudy';
 import type { Flashcard } from '../types';
 import { examGuides, getStudyTrail, type ExamCode } from '../services/studyTrail';
 
@@ -283,7 +284,7 @@ const LoadingSkeleton = styled.div`
 
 export function Dashboard() {
   const theme = useTheme();
-  const { contents, stats } = useLibrary();
+  const { contents, stats, refresh } = useLibrary();
   const [params, setParams] = useSearchParams();
   const exam: ExamCode = params.get('exam') === 'AI-103' ? 'AI-103' : 'AI-200';
   const [trailCards, setTrailCards] = useState<Flashcard[] | null>(null);
@@ -457,6 +458,10 @@ export function Dashboard() {
           <time dateTime={queue.next}>{new Date(queue.next).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</time>.
         </p>}
         <SectionLink to={focusPath}>{focusAction}</SectionLink>
+        {!firstCard && trail?.difficulty && Boolean(queue?.fresh.length) && (
+          <p><SectionLink to="/estudo">Ver também os cartões inéditos</SectionLink></p>
+        )}
+        {!firstCard && topic && <OfficialStudy key={exam + topic.id} topic={topic} exam={exam} onSaved={refresh} />}
       </StudyFocusStl>
 
       <StatsGrid>

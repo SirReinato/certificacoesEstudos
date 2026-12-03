@@ -67,7 +67,7 @@ function envKeyFor(provider: AIConfig['provider']): string | undefined {
   }
 }
 
-async function resolveAIConfig(): Promise<{ config: AIConfig; hasCredentials: boolean }> {
+export async function resolveAIConfig(): Promise<{ config: AIConfig; hasCredentials: boolean }> {
   const settings = await settingsService.get();
   const prefs: UserSettings['ai'] | undefined = settings?.ai;
 

@@ -54,3 +54,5 @@ Na Home, **Estudar agora** abre o tema da primeira revisão pendente ou dos prim
 Cartões novos voltam em 1 minuto após erro ou 10 minutos após Bom. Erros em cartões de revisão voltam em 10 minutos. A migração Supabase 20261202_review_stage.sql é necessária antes de usar a nova revisão com o banco remoto.
 
 A trilha da Home alterna entre AI-200 e AI-103. Um tema avança após duas questões dele chegarem à segunda revisão espaçada. Os temas são uma seleção guiada, com acesso ao guia completo do exame.
+
+**Preparar reforço com IA** consulta a fonte oficial da habilidade, usa o provedor já configurado e apresenta até três cartões. Os cartões entram na biblioteca somente ao salvar. Sem IA, a leitura e o exercício continuam disponíveis.

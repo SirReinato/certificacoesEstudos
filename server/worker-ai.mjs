@@ -1,3 +1,5 @@
+import { fetchOfficialSource } from './official-source.mjs';
+
 const responseError = (status, error, headers = {}) =>
   Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 
@@ -24,7 +26,8 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     const provider = pathname === '/api/ai/gemini' ? 'gemini'
-      : pathname === '/api/ai/nvidia' ? 'nvidia' : null;
+      : pathname === '/api/ai/nvidia' ? 'nvidia'
+        : pathname === '/api/ai/source' ? 'source' : null;
     if (!provider) return responseError(404, 'Rota de IA inexistente.');
     if (request.method !== 'POST') return responseError(405, 'Use POST.', { Allow: 'POST' });
 
@@ -42,13 +45,14 @@ export default {
       const { id, email, email_confirmed_at: emailConfirmedAt } = await auth.json();
       if (!id) return responseError(401, 'Sessão inválida ou expirada.');
       const allowedEmails = (env.AI_ALLOWED_EMAILS ?? '').split(',').map((address) => address.trim().toLowerCase()).filter(Boolean);
-      if (!emailConfirmedAt || typeof email !== 'string' || !allowedEmails.includes(email.trim().toLowerCase())) {
+      if (!emailConfirmedAt || typeof email !== 'string' || (provider !== 'source' && !allowedEmails.includes(email.trim().toLowerCase()))) {
         return responseError(403, 'Esta conta não está autorizada a usar a IA gerenciada.', { 'X-SafeZone-AI-Access': 'denied' });
       }
       const { success } = await env.AI_RATE_LIMIT.limit({ key: id });
       if (!success) return responseError(429, 'Limite temporário de geração atingido.', { 'Retry-After': '60' });
 
       const input = await readInput(request).catch(() => null);
+      if (provider === 'source') return fetchOfficialSource(input?.url);
       if (typeof input?.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > 24_000
         || typeof input.model !== 'string' || !/^[\w.-]+(?:\/[\w.-]+)?$/.test(input.model) || input.model.length > 100
         || (provider === 'gemini' && !/^gemini-[\w.-]+$/.test(input.model))) {

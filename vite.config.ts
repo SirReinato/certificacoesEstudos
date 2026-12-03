@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin, type Connect } from 'vite'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { VitePWA } from 'vite-plugin-pwa'
+import { fetchOfficialSource } from './server/official-source.mjs'
 
 const MAX_PROXY_BYTES = 5 * 1024 * 1024
 const PROXY_TIMEOUT_MS = 20_000
@@ -23,6 +24,24 @@ const linkProxyHandler: Connect.NextHandleFunction = async (
   next: Connect.NextFunction
 ) => {
   const requestUrl = new URL(req.url ?? '/', 'http://localhost')
+  if (requestUrl.pathname === '/api/ai/source') {
+    if (req.method !== 'POST' || req.headers['sec-fetch-site'] === 'cross-site') {
+      res.writeHead(405).end()
+      return
+    }
+    let body = ''
+    for await (const chunk of req) {
+      if (body.length + chunk.length > 1024) {
+        res.writeHead(413).end()
+        return
+      }
+      body += String(chunk)
+    }
+    const input = await Promise.resolve().then(() => JSON.parse(body) as { url?: unknown }).catch(() => null)
+    const response = await fetchOfficialSource(input?.url)
+    res.writeHead(response.status, Object.fromEntries(response.headers)).end(await response.text())
+    return
+  }
   if (requestUrl.pathname !== '/api/fetch') {
     next()
     return
