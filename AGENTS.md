@@ -496,3 +496,5 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | 2026-12-02 | Agente IA | Curadoria oficial usa POST /api/ai/source com domínio Microsoft Learn fixo, reutiliza provedores de IA e guarda cartões apenas após confirmação. |
 | 2026-12-02 | Agente IA | A Home abre a fila diária em um clique, mantém atividade e contadores e prepara o próximo estudo oficial em segundo plano. |
+
+| 2026-12-02 | Agente IA | A curadoria do Microsoft Learn passa a ler o corpo do artigo em páginas com titulo e texto em blocos separados. |

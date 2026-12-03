@@ -23,15 +23,17 @@ async function getOfficialText(url: string) {
   // A template keeps upstream markup inert. Only text reaches the provider and the UI.
   const template = document.createElement('template');
   template.innerHTML = source.html;
-  const article = template.content.querySelector('main .content, main article')
-    ?? template.content.querySelector('main');
-  if (!article) throw new Error('Página sem artigo.');
-  const text = Array.from(article.querySelectorAll('h1, h2, h3, p, li'))
-    .filter(element => !element.closest('nav, footer, aside, [hidden]'))
-    .map(element => element.textContent?.replace(/\s+/g, ' ').trim())
-    .filter(Boolean).join('\n').slice(0, 5200);
-  if (text.length < 200) throw new Error('A página oficial não tem texto suficiente.');
-  return { text, url: source.url };
+  const main = template.content.querySelector('main');
+  if (!main) throw new Error('Página sem artigo.');
+  const candidates = [...main.querySelectorAll('article, .content'), main];
+  for (const article of candidates) {
+    const text = Array.from(article.querySelectorAll('h1, h2, h3, p, li'))
+      .filter(element => !element.closest('nav, footer, aside, [hidden]'))
+      .map(element => element.textContent?.replace(/\s+/g, ' ').trim())
+      .filter(Boolean).join('\n').slice(0, 5200);
+    if (text.length >= 200) return { text, url: source.url };
+  }
+  throw new Error('Página oficial com texto insuficiente.');
 }
 
 export async function prepareOfficialStudy(topic: Topic, exam: ExamCode, config: AIConfig) {

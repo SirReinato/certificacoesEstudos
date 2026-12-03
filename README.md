@@ -53,7 +53,7 @@ Na Home, **Estudar agora** mostra por qual material começar, o total de questõ
 
 Cartões novos voltam em 1 minuto após erro ou 10 minutos após Bom. Erros em cartões de revisão voltam em 10 minutos. O agendamento usa as datas já armazenadas pelo Supabase.
 
-A trilha da Home começa pela AI-200 e permite selecionar a AI-103. Com a IA disponível, a Home prepara uma leitura do Microsoft Learn em segundo plano enquanto você pratica. Ao terminar, **Ver o próximo estudo** leva de volta à leitura preparada. Os cartões sugeridos entram na biblioteca após sua confirmação.
+A trilha da Home começa pela AI-200 e permite selecionar a AI-103. Com a IA disponível, a Home prepara uma leitura do Microsoft Learn em segundo plano enquanto você pratica. Ao terminar, **Ver o próximo estudo** leva de volta à leitura preparada. A preparação usa o corpo do artigo oficial, inclusive quando o Microsoft Learn apresenta o título em um bloco separado. Os cartões sugeridos entram na biblioteca após sua confirmação.
 
 A trilha AI-200 segue a sequência de contêineres, dados vetoriais, segurança, observabilidade e mensageria. Um tema avança após duas questões dele chegarem à segunda revisão espaçada. Os temas são uma seleção guiada, com acesso ao guia completo do exame.
 

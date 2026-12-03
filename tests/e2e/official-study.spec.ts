@@ -25,7 +25,8 @@ test('prepara cartões com fonte oficial e aguarda a confirmação para gravar',
   await page.route('**/api/ai/source', route => {
     sourceRequests += 1;
     expect(route.request().postDataJSON()).toEqual({ url });
-    return route.fulfill({ json: { url, html: '<main><h1>Azure Container Registry</h1><p>' + excerpt + '</p></main>' } });
+    return route.fulfill({ json: { url, html: '<main><div class="content"><h1>Azure Container Registry</h1></div>'
+      + '<div class="content"><p>' + excerpt + '</p></div></main>' } });
   });
   await page.route('**/api/nvidia/v1/chat/completions', route => {
     expect(JSON.stringify(route.request().postDataJSON())).toContain(excerpt);
