@@ -1,14 +1,16 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import styled from 'styled-components';
 import { useAuth } from '../context/AuthContext';
-import { Login } from '../pages/Login';
-import { Dashboard } from '../pages/Dashboard';
-import { Biblioteca } from '../pages/Biblioteca';
-import { NovoConteudo } from '../pages/NovoConteudo';
-import { EstudoDiario } from '../pages/EstudoDiario';
-import { Configuracoes } from '../pages/Configuracoes';
-import { Atividade } from '../pages/Atividade';
 import { MainLayout } from '../components/layout/MainLayout';
+
+const Login = lazy(() => import('../pages/Login').then((m) => ({ default: m.Login })));
+const Dashboard = lazy(() => import('../pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const Biblioteca = lazy(() => import('../pages/Biblioteca').then((m) => ({ default: m.Biblioteca })));
+const NovoConteudo = lazy(() => import('../pages/NovoConteudo').then((m) => ({ default: m.NovoConteudo })));
+const EstudoDiario = lazy(() => import('../pages/EstudoDiario').then((m) => ({ default: m.EstudoDiario })));
+const Configuracoes = lazy(() => import('../pages/Configuracoes').then((m) => ({ default: m.Configuracoes })));
+const Atividade = lazy(() => import('../pages/Atividade').then((m) => ({ default: m.Atividade })));
 
 const LoadingContainerStl = styled.div`
   display: flex;
@@ -38,21 +40,23 @@ function ProtectedRoute() {
 
 export default function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
+    <Suspense fallback={<LoadingContainerStl>Carregando página...</LoadingContainerStl>}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
 
-      <Route element={<ProtectedRoute />}>
-        <Route element={<MainLayout />}>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/biblioteca" element={<Biblioteca />} />
-          <Route path="/biblioteca/novo" element={<NovoConteudo />} />
-          <Route path="/estudo" element={<EstudoDiario />} />
-          <Route path="/config" element={<Configuracoes />} />
-          <Route path="/atividade" element={<Atividade />} />
+        <Route element={<ProtectedRoute />}>
+          <Route element={<MainLayout />}>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/biblioteca" element={<Biblioteca />} />
+            <Route path="/biblioteca/novo" element={<NovoConteudo />} />
+            <Route path="/estudo" element={<EstudoDiario />} />
+            <Route path="/config" element={<Configuracoes />} />
+            <Route path="/atividade" element={<Atividade />} />
+          </Route>
         </Route>
-      </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }
