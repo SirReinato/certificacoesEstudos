@@ -75,6 +75,7 @@ export interface TextChunk {
 // ============================================
 export type CardRating = 'again' | 'hard' | 'good' | 'easy';
 export type SM2Grade = CardRating;
+export type CardState = 'new' | 'learning' | 'review' | 'relearning';
 export type FlashcardFormat = 'flip' | 'multiple-choice';
 
 export interface MultipleChoiceOption {
@@ -100,7 +101,9 @@ export interface Flashcard {
   // Múltipla escolha
   options?: MultipleChoiceOption[];
   explanation?: string;   // Justificativa detalhada dos distratores
-  // SM-2 fields (escala 1 a 4)
+  // SM-2 / Anki fields
+  state: CardState;       // new, learning, review, relearning
+  stepIndex: number;      // índice do degrau atual em learning/relearning
   easeFactor: number;     // default 2.5
   interval: number;       // dias
   repetitions: number;    // quantas vezes revisado

@@ -6,6 +6,7 @@ import { getReviewStage } from '../utils/sm2';
 
 import { supabase } from '../services/supabaseClient';
 import type {
+  CardState,
   Content,
   Flashcard,
   StudySession,
@@ -52,8 +53,21 @@ function fromContent(content: Partial<Content>, userId: string): Record<string, 
   return row;
 }
 
+function isCardState(value: unknown): value is CardState {
+  return value === 'new' || value === 'learning' || value === 'review' || value === 'relearning';
+}
+
+function inferCardState(
+  card: Pick<Flashcard, 'lastReviewed' | 'nextReview' | 'interval' | 'repetitions' | 'lapses'>,
+  reviewStage: Flashcard['reviewStage']
+): CardState {
+  if (!card.lastReviewed && !card.repetitions && !card.lapses) return 'new';
+  if (reviewStage) return reviewStage;
+  return card.interval === 0 ? 'learning' : 'review';
+}
+
 function toFlashcard(row: Record<string, unknown>): Flashcard {
-  const card: Flashcard = {
+  const base = {
     id: String(row.id),
     contentId: String(row.content_id),
     front: String(row.front),
@@ -64,7 +78,7 @@ function toFlashcard(row: Record<string, unknown>): Flashcard {
     tags: Array.isArray(row.tags) ? (row.tags as string[]) : [],
     difficulty: (row.difficulty as Flashcard['difficulty']) || 'medium',
     importance: Number(row.importance ?? 5),
-    kind: 'question',
+    kind: 'question' as const,
     easeFactor: Number(row.ease_factor ?? 2.5),
     interval: Number(row.interval ?? 0),
     repetitions: Number(row.repetitions ?? 0),
@@ -74,7 +88,10 @@ function toFlashcard(row: Record<string, unknown>): Flashcard {
     createdAt: row.created_at ? String(row.created_at) : new Date().toISOString(),
     updatedAt: row.updated_at ? String(row.updated_at) : new Date().toISOString(),
   };
-  return { ...card, reviewStage: getReviewStage(card) };
+  const reviewStage = getReviewStage(base);
+  const state = isCardState(row.state) ? row.state : inferCardState(base, reviewStage);
+  const stepIndex = Number(row.step_index ?? 0);
+  return { ...base, state, stepIndex: Number.isFinite(stepIndex) && stepIndex >= 0 ? stepIndex : 0, reviewStage };
 }
 
 function fromFlashcard(fc: Partial<Flashcard>, userId: string): Record<string, unknown> {
@@ -88,6 +105,8 @@ function fromFlashcard(fc: Partial<Flashcard>, userId: string): Record<string, u
   if (fc.tags !== undefined) row.tags = fc.tags;
   if (fc.difficulty !== undefined) row.difficulty = fc.difficulty;
   if (fc.importance !== undefined) row.importance = fc.importance;
+  if (fc.state !== undefined) row.state = fc.state;
+  if (fc.stepIndex !== undefined) row.step_index = fc.stepIndex;
   if (fc.easeFactor !== undefined) row.ease_factor = fc.easeFactor;
   if (fc.interval !== undefined) row.interval = fc.interval;
   if (fc.repetitions !== undefined) row.repetitions = fc.repetitions;
