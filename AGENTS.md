@@ -303,9 +303,9 @@ React SPA (Frontend - Vite / Cloudflare Assets)
 | Tabela / Recurso | Descrição | Onde é persistido |
 | :--- | :--- | :--- |
 | `profiles` | Perfis de usuário sincronizados via trigger `handle_new_user` | Supabase (`public.profiles`) |
-| `contents` | Materiais de estudo (`title`, `chunks`, `study_guide`, `reviewed_count`, `mastery`, `last_studied`, `storage_path`) | Supabase (`public.contents`) |
-| `flashcards` | Questões de revisão com estado Anki SM-2 (`state`, `step_index`, `ease_factor`, `interval`, `repetitions`, `lapses`, `next_review`) | Supabase (`public.flashcards`) |
-| `study_sessions` | Histórico de sessões, tempo investido e contagens (`cards_reviewed`, `cards_correct`, `cards_again`, `cards_hard`, `cards_good`, `cards_easy`) | Supabase (`public.study_sessions`) |
+| `contents` | Materiais de estudo (`study_track`, `cefr_level`, `title`, `chunks`, `study_guide`, `reviewed_count`, `mastery`, `last_studied`, `storage_path`) | Supabase (`public.contents`) |
+| `flashcards` | Questões de revisão (`study_track`, `format` incluindo `cloze`, `language_meta`) com estado Anki SM-2 (`state`, `step_index`, `ease_factor`, `interval`, `repetitions`, `lapses`, `next_review`) | Supabase (`public.flashcards`) |
+| `study_sessions` | Histórico de sessões por trilha (`study_track`), tempo investido e contagens (`cards_reviewed`, `cards_correct`, `cards_again`, `cards_hard`, `cards_good`, `cards_easy`) | Supabase (`public.study_sessions`) |
 | `settings` | Preferências do usuário (tema, metas diárias, provedores de IA) | Supabase (`public.settings`) |
 | `study-assets` | Bucket privado para PDFs originais isolados por `auth.uid()` | Supabase Storage |
 
@@ -466,3 +466,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-08 | Agente IA | Adiciona code-splitting por rota (`React.lazy` + `Suspense`) em `AppRoutes.tsx` e remove 6 dependências sem uso do `package.json` (`dexie`, `idb`, `pdf-parse`, `@types/pdf-parse`, `cheerio`, `readability`). |
 | 2026-12-08 | Agente IA | P3: adiciona script `npm run test:unit`, corrige avisos do `oxlint` em `AuthContext.tsx` e `Configuracoes.tsx` e sincroniza seções arquiteturais do `AGENTS.md` com Supabase/Cloudflare e Anki SM-2. |
 | 2026-12-09 | Agente IA | Implementa redesign do shell (`Sidebar`, `Header` com breadcrumb, `MainLayout` com rodapé) e da página `Biblioteca` (KPIs em 5 colunas, filtros em pílula, visualização Grade/Lista, modais de edição/exclusão e `src/components/ui/Icons.tsx`). |
+| 2026-12-09 | Agente IA | ISSUE-01 (Trilhas Isoladas + Italiano): adiciona migration `supabase/migrations/20261209_study_tracks_and_italian.sql` (`study_track` em `contents`/`flashcards`/`study_sessions`, `cefr_level`, formato `cloze`, `language_meta`, backfill e índices), atualiza `src/types/index.ts` e adiciona filtros por `studyTrack` e `contentService.moveTrack` em `src/storage/index.ts`. |
