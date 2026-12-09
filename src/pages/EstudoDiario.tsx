@@ -13,7 +13,7 @@ import { ExamTrapCallout } from '../components/study/ExamTrapCallout';
 import { DecisionMatrix } from '../components/study/DecisionMatrix';
 import { MultipleChoiceCard } from '../components/study/MultipleChoiceCard';
 import type { StudyGuideSection } from '../types';
-import { scheduleReview, type CardRating } from '../utils/sm2';
+import { previewReview, type CardRating } from '../utils/sm2';
 
 const PageHeader = styled.div`
   display: flex;
@@ -605,7 +605,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
 
   const getReviewInterval = (rating: CardRating) => {
     if (!currentCard || session.practice) return undefined;
-    return scheduleReview(currentCard, rating).label;
+    return previewReview(currentCard, rating).label;
   };
 
   // Atalhos de teclado: Espaço vira a carta; 1-4 avaliam (somente com a resposta visível)

@@ -423,16 +423,15 @@ export const flashcardService = {
     let review = 0;
 
     for (const card of all) {
-      const isNew = !card.lastReviewed && !card.repetitions && !card.lapses;
-      if (isNew) {
+      if (card.state === 'new') {
         newCards++;
-      } else if (card.reviewStage || card.interval < 21) {
+      } else if (card.state === 'learning' || card.state === 'relearning' || card.interval < 21) {
         learning++;
       } else {
         review++;
       }
 
-      if (!isNew && new Date(card.nextReview) <= now) {
+      if (card.state !== 'new' && new Date(card.nextReview) <= now) {
         due++;
       }
     }

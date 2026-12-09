@@ -42,7 +42,9 @@ export function useStudySession() {
       flashcardService.getNewCards(contentId, limit),
     ]);
     const byId = new Map<string, Flashcard>();
-    for (const card of [...dueCards, ...newCards]) {
+    const isIntraDay = (card: Flashcard) => card.state === 'learning' || card.state === 'relearning';
+    const orderedDue = [...dueCards].sort((a, b) => Number(isIntraDay(b)) - Number(isIntraDay(a)));
+    for (const card of [...orderedDue, ...newCards]) {
       if (!byId.has(card.id)) byId.set(card.id, card);
     }
     let cards = Array.from(byId.values()).slice(0, limit);
@@ -121,7 +123,7 @@ export function useStudySession() {
       setSession(previous => ({
         ...previous,
         id: sessionId,
-        waiting: !previous.practice && reviewedCard.reviewStage
+        waiting: !previous.practice && (reviewedCard.state === 'learning' || reviewedCard.state === 'relearning')
           ? [...previous.waiting, reviewedCard].sort((a, b) => Date.parse(a.nextReview) - Date.parse(b.nextReview))
           : previous.waiting,
         currentIndex: previous.currentIndex + 1,
