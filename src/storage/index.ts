@@ -465,6 +465,14 @@ export const flashcardService = {
 // SESSION SERVICE
 // ============================================
 
+function toLocalDateKey(input: Date | string): string {
+  const d = input instanceof Date ? input : new Date(input);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export const sessionService = {
   async create(session: Omit<StudySession, 'id'>): Promise<string> {
     const userId = await requireUserId();
@@ -556,22 +564,24 @@ export const sessionService = {
     if (!data || data.length === 0) return 0;
 
     const uniqueDays = new Set(
-      data.map((s) => new Date(s.started_at).toISOString().split('T')[0])
+      data.map((s) => toLocalDateKey(s.started_at))
     );
 
     const sortedDays = Array.from(uniqueDays).sort().reverse();
-    const today = new Date().toISOString().split('T')[0];
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    const today = toLocalDateKey(new Date());
+    const yesterdayDate = new Date();
+    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+    const yesterday = toLocalDateKey(yesterdayDate);
 
     if (!sortedDays.includes(today) && !sortedDays.includes(yesterday)) {
       return 0;
     }
 
     let streak = 0;
-    let checkDate = sortedDays.includes(today) ? new Date() : new Date(Date.now() - 86400000);
+    const checkDate = sortedDays.includes(today) ? new Date() : yesterdayDate;
 
     while (true) {
-      const dateStr = checkDate.toISOString().split('T')[0];
+      const dateStr = toLocalDateKey(checkDate);
       if (sortedDays.includes(dateStr)) {
         streak++;
         checkDate.setDate(checkDate.getDate() - 1);
