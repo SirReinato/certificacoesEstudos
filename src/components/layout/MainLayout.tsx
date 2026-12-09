@@ -7,6 +7,7 @@ import { Outlet } from 'react-router-dom';
 import styled from 'styled-components';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
+import { useStudyTrack } from '../../context/StudyTrackContext';
 
 const LayoutWrapper = styled.div`
   display: flex;
@@ -70,6 +71,7 @@ const FooterInnerStl = styled.div`
 
 export function MainLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { trackMeta } = useStudyTrack();
 
   useEffect(() => {
     try {
@@ -117,8 +119,8 @@ export function MainLayout() {
         </MainContent>
         <Footer>
           <FooterInnerStl>
-            <span>SafeZone Studies — AI-200 / AI-103 Certification Portal</span>
-            <span>Repetição Espaçada & Gestão de Conhecimento</span>
+            <span>SafeZone Studies — {trackMeta.icon} {trackMeta.label} ({trackMeta.subtitle})</span>
+            <span>{trackMeta.methodLabel}</span>
           </FooterInnerStl>
         </Footer>
       </ContentWrapper>

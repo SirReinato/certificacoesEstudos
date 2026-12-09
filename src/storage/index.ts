@@ -7,12 +7,33 @@ import { getReviewStage } from '../utils/sm2';
 import { supabase } from '../services/supabaseClient';
 import type {
   CardState,
+  CefrLevel,
   Content,
   Flashcard,
+  FlashcardFormat,
+  FlashcardLanguageMeta,
   StudySession,
+  StudyTrackId,
   UserSettings,
   Exam,
 } from '../types';
+
+export function normalizeStudyTrack(value: unknown): StudyTrackId {
+  if (value === 'AI-103' || value === 'ITALIANO' || value === 'AI-200') return value;
+  return 'AI-200';
+}
+
+function toCefrLevel(value: unknown): CefrLevel | undefined {
+  if (value === 'A0' || value === 'A1' || value === 'A2' || value === 'B1' || value === 'B2') {
+    return value;
+  }
+  return undefined;
+}
+
+function toFlashcardFormat(value: unknown): FlashcardFormat {
+  if (value === 'multiple-choice' || value === 'cloze' || value === 'flip') return value;
+  return 'flip';
+}
 
 // ============================================
 // CONVERSÃO DE ENTIDADES (camelCase <-> snake_case)
@@ -21,6 +42,8 @@ import type {
 function toContent(row: Record<string, unknown>): Content {
   return {
     id: String(row.id),
+    studyTrack: normalizeStudyTrack(row.study_track),
+    cefrLevel: toCefrLevel(row.cefr_level),
     title: String(row.title),
     type: (row.type as Content['type']) || 'text',
     source: (row.source as Content['source']) || { type: 'text' },
@@ -40,6 +63,8 @@ function toContent(row: Record<string, unknown>): Content {
 
 function fromContent(content: Partial<Content>, userId: string): Record<string, unknown> {
   const row: Record<string, unknown> = { user_id: userId };
+  if (content.studyTrack !== undefined) row.study_track = content.studyTrack;
+  if (content.cefrLevel !== undefined) row.cefr_level = content.cefrLevel;
   if (content.title !== undefined) row.title = content.title;
   if (content.type !== undefined) row.type = content.type;
   if (content.source !== undefined) row.source = content.source;
@@ -72,9 +97,14 @@ function toFlashcard(row: Record<string, unknown>): Flashcard {
   const base = {
     id: String(row.id),
     contentId: String(row.content_id),
+    studyTrack: normalizeStudyTrack(row.study_track),
     front: String(row.front),
     back: String(row.back),
-    format: (row.format as 'flip' | 'multiple-choice') || 'flip',
+    format: toFlashcardFormat(row.format),
+    languageMeta:
+      row.language_meta && typeof row.language_meta === 'object'
+        ? (row.language_meta as FlashcardLanguageMeta)
+        : undefined,
     options: Array.isArray(row.options) ? (row.options as Flashcard['options']) : undefined,
     explanation: row.explanation ? String(row.explanation) : undefined,
     tags: Array.isArray(row.tags) ? (row.tags as string[]) : [],
@@ -99,9 +129,11 @@ function toFlashcard(row: Record<string, unknown>): Flashcard {
 function fromFlashcard(fc: Partial<Flashcard>, userId: string): Record<string, unknown> {
   const row: Record<string, unknown> = { user_id: userId };
   if (fc.contentId !== undefined) row.content_id = fc.contentId;
+  if (fc.studyTrack !== undefined) row.study_track = fc.studyTrack;
   if (fc.front !== undefined) row.front = fc.front;
   if (fc.back !== undefined) row.back = fc.back;
   if (fc.format !== undefined) row.format = fc.format;
+  if (fc.languageMeta !== undefined) row.language_meta = fc.languageMeta;
   if (fc.options !== undefined) row.options = fc.options;
   if (fc.explanation !== undefined) row.explanation = fc.explanation;
   if (fc.tags !== undefined) row.tags = fc.tags;
@@ -126,6 +158,7 @@ function toSession(row: Record<string, unknown>): StudySession {
   const contentIds = Array.isArray(row.content_ids) ? (row.content_ids as string[]) : [];
   return {
     id: String(row.id),
+    studyTrack: normalizeStudyTrack(row.study_track),
     date: startTime.split('T')[0],
     startedAt: startTime,
     startTime,
@@ -170,11 +203,15 @@ export async function initDefaultExams(): Promise<void> {}
 // ============================================
 
 export const contentService = {
-  async getAll(): Promise<Content[]> {
-    const { data, error } = await supabase
+  async getAll(studyTrack?: StudyTrackId): Promise<Content[]> {
+    let query = supabase
       .from('contents')
       .select('*')
       .order('created_at', { ascending: false });
+
+    if (studyTrack) query = query.eq('study_track', studyTrack);
+
+    const { data, error } = await query;
 
     if (error) throw new Error(`Falha ao buscar conteúdos: ${error.message}`);
     return (data || []).map(toContent);
@@ -271,8 +308,8 @@ export const contentService = {
     return (data || []).map(toContent);
   },
 
-  async getStats(): Promise<{ total: number; byType: Record<string, number>; totalFlashcards: number }> {
-    const all = await this.getAll();
+  async getStats(studyTrack?: StudyTrackId): Promise<{ total: number; byType: Record<string, number>; totalFlashcards: number }> {
+    const all = await this.getAll(studyTrack);
     const byType: Record<string, number> = {};
     let totalFlashcards = 0;
 
@@ -286,6 +323,29 @@ export const contentService = {
       byType,
       totalFlashcards,
     };
+  },
+
+  async moveTrack(contentId: string, targetTrack: StudyTrackId): Promise<void> {
+    await requireUserId();
+    const now = new Date().toISOString();
+
+    const { error: contentError } = await supabase
+      .from('contents')
+      .update({ study_track: targetTrack, updated_at: now })
+      .eq('id', contentId);
+
+    if (contentError) {
+      throw new Error(`Falha ao mover conteúdo para ${targetTrack}: ${contentError.message}`);
+    }
+
+    const { error: cardsError } = await supabase
+      .from('flashcards')
+      .update({ study_track: targetTrack, updated_at: now })
+      .eq('content_id', contentId);
+
+    if (cardsError) {
+      throw new Error(`Falha ao mover flashcards para ${targetTrack}: ${cardsError.message}`);
+    }
   },
 
   async refreshProgress(contentId: string, studiedAt = new Date().toISOString()): Promise<void> {
@@ -313,11 +373,15 @@ export const contentService = {
 // ============================================
 
 export const flashcardService = {
-  async getAll(): Promise<Flashcard[]> {
-    const { data, error } = await supabase
+  async getAll(studyTrack?: StudyTrackId): Promise<Flashcard[]> {
+    let query = supabase
       .from('flashcards')
       .select('*')
       .order('created_at', { ascending: false });
+
+    if (studyTrack) query = query.eq('study_track', studyTrack);
+
+    const { data, error } = await query;
 
     if (error) throw new Error(`Falha ao buscar flashcards: ${error.message}`);
     return (data || []).map(toFlashcard);
@@ -334,7 +398,7 @@ export const flashcardService = {
     return (data || []).map(toFlashcard);
   },
 
-  async getDue(limit?: number, contentId?: string, now = new Date().toISOString()): Promise<Flashcard[]> {
+  async getDue(limit?: number, contentId?: string, now = new Date().toISOString(), studyTrack?: StudyTrackId): Promise<Flashcard[]> {
     let query = supabase
       .from('flashcards')
       .select('*')
@@ -344,6 +408,7 @@ export const flashcardService = {
       .order('id', { ascending: true });
 
     if (contentId) query = query.eq('content_id', contentId);
+    if (studyTrack) query = query.eq('study_track', studyTrack);
 
     if (limit) query = query.limit(limit);
 
@@ -352,7 +417,7 @@ export const flashcardService = {
     return (data || []).map(toFlashcard);
   },
 
-  async getNewCards(contentId?: string, limit?: number): Promise<Flashcard[]> {
+  async getNewCards(contentId?: string, limit?: number, studyTrack?: StudyTrackId): Promise<Flashcard[]> {
     let query = supabase
       .from('flashcards')
       .select('*')
@@ -362,6 +427,7 @@ export const flashcardService = {
       .order('id', { ascending: true });
 
     if (contentId) query = query.eq('content_id', contentId);
+    if (studyTrack) query = query.eq('study_track', studyTrack);
     if (limit) query = query.limit(limit);
 
     const { data, error } = await query;
@@ -381,7 +447,7 @@ export const flashcardService = {
     return Boolean(data?.length);
   },
 
-  async getUpcoming(contentId: string | undefined, now: string, limit: number): Promise<Flashcard[]> {
+  async getUpcoming(contentId: string | undefined, now: string, limit: number, studyTrack?: StudyTrackId): Promise<Flashcard[]> {
     let query = supabase
       .from('flashcards')
       .select('*')
@@ -392,6 +458,7 @@ export const flashcardService = {
       .limit(limit);
 
     if (contentId) query = query.eq('content_id', contentId);
+    if (studyTrack) query = query.eq('study_track', studyTrack);
     const { data, error } = await query;
     if (error) throw new Error(`Falha ao buscar próximas revisões: ${error.message}`);
     return (data || []).map(toFlashcard);
@@ -430,8 +497,8 @@ export const flashcardService = {
     }
   },
 
-  async getStats(contentId?: string): Promise<{ total: number; due: number; newCards: number; learning: number; review: number }> {
-    const all = contentId ? await this.getByContentId(contentId) : await this.getAll();
+  async getStats(contentId?: string, studyTrack?: StudyTrackId): Promise<{ total: number; due: number; newCards: number; learning: number; review: number }> {
+    const all = contentId ? await this.getByContentId(contentId) : await this.getAll(studyTrack);
     const now = new Date();
 
     let due = 0;
@@ -474,6 +541,7 @@ export const sessionService = {
     const userId = await requireUserId();
     const row = {
       user_id: userId,
+      study_track: session.studyTrack ?? 'AI-200',
       start_time: session.startTime ?? session.startedAt,
       started_at: session.startTime ?? session.startedAt,
       content_id: session.contentId,
@@ -519,6 +587,7 @@ export const sessionService = {
     if (changes.cardsEasy !== undefined) row.cards_easy = changes.cardsEasy;
     if (changes.accuracy !== undefined) row.accuracy = changes.accuracy;
     if (changes.contentIds !== undefined) row.content_ids = changes.contentIds;
+    if (changes.studyTrack !== undefined) row.study_track = changes.studyTrack;
 
     const { error } = await supabase
       .from('study_sessions')
@@ -540,22 +609,30 @@ export const sessionService = {
     return (data || []).map(toSession);
   },
 
-  async getRecent(limit: number): Promise<StudySession[]> {
-    const { data, error } = await supabase
+  async getRecent(limit: number, studyTrack?: StudyTrackId): Promise<StudySession[]> {
+    let query = supabase
       .from('study_sessions')
       .select('*')
       .order('started_at', { ascending: false })
       .limit(limit);
 
+    if (studyTrack) query = query.eq('study_track', studyTrack);
+
+    const { data, error } = await query;
+
     if (error) throw new Error(`Falha ao buscar sessões recentes: ${error.message}`);
     return (data || []).map(toSession);
   },
 
-  async getStreak(): Promise<number> {
-    const { data } = await supabase
+  async getStreak(studyTrack?: StudyTrackId): Promise<number> {
+    let query = supabase
       .from('study_sessions')
       .select('started_at')
       .order('started_at', { ascending: false });
+
+    if (studyTrack) query = query.eq('study_track', studyTrack);
+
+    const { data } = await query;
 
     if (!data || data.length === 0) return 0;
 
@@ -589,8 +666,10 @@ export const sessionService = {
     return streak;
   },
 
-  async getTotalStats(): Promise<{ totalSessions: number; totalCards: number; totalTime: number; avgAccuracy: number }> {
-    const { data } = await supabase.from('study_sessions').select('*');
+  async getTotalStats(studyTrack?: StudyTrackId): Promise<{ totalSessions: number; totalCards: number; totalTime: number; avgAccuracy: number }> {
+    let query = supabase.from('study_sessions').select('*');
+    if (studyTrack) query = query.eq('study_track', studyTrack);
+    const { data } = await query;
     if (!data || data.length === 0) {
       return { totalSessions: 0, totalCards: 0, totalTime: 0, avgAccuracy: 0 };
     }
@@ -637,6 +716,7 @@ export const settingsService = {
           ? data.daily_goal
           : { studyTimeMinutes: Number(data.daily_goal || 60), newCardsLimit: 20 },
       targetExam: data.target_exam || 'AI-200',
+      activeTrack: normalizeStudyTrack(data.target_exam),
       sessionBehavior: data.session_behavior || { autoPlayAudio: false, showAnswerTimer: true },
       notifications: data.notifications || { enabled: true, reminderTime: '19:00' },
       data: data.data_retention || { retention: '1year' },
@@ -656,7 +736,7 @@ export const settingsService = {
     const merged = {
       theme: changes.theme ?? existing?.theme ?? 'system',
       daily_goal: changes.dailyGoal ?? existing?.dailyGoal ?? { studyTimeMinutes: 60, newCardsLimit: 20 },
-      target_exam: changes.targetExam ?? existing?.targetExam ?? 'AI-200',
+      target_exam: changes.activeTrack ?? changes.targetExam ?? existing?.targetExam ?? 'AI-200',
       session_behavior: changes.sessionBehavior ?? existing?.sessionBehavior ?? { autoPlayAudio: false, showAnswerTimer: true },
       notifications: changes.notifications ?? existing?.notifications ?? { enabled: true, reminderTime: '19:00' },
       data_retention: changes.data ?? existing?.data ?? { retention: '1year' },

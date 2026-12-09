@@ -7,12 +7,16 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import styled from 'styled-components';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTheme } from '../theme';
+import { STUDY_TRACKS, isValidStudyTrack, useStudyTrack } from '../context/StudyTrackContext';
 import { useStudySession } from '../hooks/useStudySession';
 import { contentService, flashcardService } from '../storage';
 import { ExamTrapCallout } from '../components/study/ExamTrapCallout';
 import { DecisionMatrix } from '../components/study/DecisionMatrix';
 import { MultipleChoiceCard } from '../components/study/MultipleChoiceCard';
-import type { StudyGuideSection } from '../types';
+import { ItalianReadingPanel } from '../components/study/ItalianReadingPanel';
+import { ClozeCard } from '../components/study/ClozeCard';
+import { isSpeechSupported, speakItalian, stopSpeech } from '../services/ttsService';
+import type { StudyGuideSection, StudyTrackId } from '../types';
 import { previewReview, type CardRating } from '../utils/sm2';
 
 const PageHeader = styled.div`
@@ -29,6 +33,49 @@ const PageHeader = styled.div`
 const Title = styled.h1`
   font-size: ${({ theme }) => theme.fontSizes['3xl']};
   font-weight: ${({ theme }) => theme.fontWeights.bold};
+`;
+
+const HeaderTitleGroupStl = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing[3]};
+`;
+
+const SessionTrackBadgeStl = styled.span<{ $accent: string; $accentSoft: string }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: ${({ theme }) => theme.radii.full};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: ${({ theme }) => theme.fontWeights.bold};
+  color: ${({ $accent }) => $accent};
+  background: ${({ $accentSoft }) => $accentSoft};
+  border: 1px solid ${({ $accent }) => $accent};
+`;
+
+const FlipAudioRowStl = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[2]};
+  margin-bottom: ${({ theme }) => theme.spacing[3]};
+`;
+
+const FlipAudioBtnStl = styled.button`
+  padding: 4px 10px;
+  border-radius: ${({ theme }) => theme.radii.md};
+  border: 1px solid ${({ theme }) => theme.colors.border.secondary};
+  background: ${({ theme }) => theme.colors.background.secondary};
+  color: ${({ theme }) => theme.colors.text.primary};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: ${({ theme }) => theme.fontWeights.semibold};
+  cursor: pointer;
+
+  &:hover {
+    border-color: #059669;
+    color: #059669;
+  }
 `;
 
 const SessionStats = styled.div`
@@ -467,13 +514,22 @@ const ratings = [
 
 export function EstudoDiario() {
   const [searchParams] = useSearchParams();
+  const { activeTrack } = useStudyTrack();
   const contentId = searchParams.get('content') || undefined;
   const autoStart = searchParams.get('start') === '1';
-  const exam = searchParams.get('exam') === 'AI-103' ? 'AI-103' : 'AI-200';
-  return <StudySessionPage key={`${contentId ?? 'daily'}-${autoStart}`} contentId={contentId} autoStart={autoStart} exam={exam} />;
+  const paramTrack = searchParams.get('track') ?? searchParams.get('exam');
+  const studyTrack: StudyTrackId = isValidStudyTrack(paramTrack) ? paramTrack : activeTrack;
+  return (
+    <StudySessionPage
+      key={`${contentId ?? 'daily'}-${studyTrack}-${autoStart}`}
+      contentId={contentId}
+      autoStart={autoStart}
+      studyTrack={studyTrack}
+    />
+  );
 }
 
-function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; autoStart: boolean; exam: string }) {
+function StudySessionPage({ contentId, autoStart, studyTrack }: { contentId?: string; autoStart: boolean; studyTrack: StudyTrackId }) {
   const theme = useTheme();
 
   const { 
@@ -493,6 +549,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
   const [flipped, setFlipped] = useState(false);
   const [isSessionActive, setIsSessionActive] = useState(false);
   const [contentTitle, setContentTitle] = useState<string | null>(null);
+  const [contentTrack, setContentTrack] = useState<StudyTrackId>(studyTrack);
   const [studyGuide, setStudyGuide] = useState<StudyGuideSection[]>([]);
   const [contentLoaded, setContentLoaded] = useState(!contentId);
   const [showGuide, setShowGuide] = useState(false);
@@ -517,6 +574,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
     ]).then(([content, hasReviewed]) => {
       if (!active) return;
       setContentTitle(content?.title ?? null);
+      if (content?.studyTrack) setContentTrack(content.studyTrack);
       setStudyGuide(content?.studyGuide ?? []);
       setHasStoredPdf(content?.source.type === 'pdf' && content.source.pdfStored === true);
       setShowGuide(!autoStart && !hasReviewed);
@@ -557,7 +615,8 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
     setStarting(true);
     setStartError(false);
     try {
-      const result = await startSession(40, contentId, practice);
+      const effectiveTrack = contentId ? contentTrack : studyTrack;
+      const result = await startSession(40, contentId, practice, undefined, effectiveTrack);
       setNoCards(result.status === 'empty');
       setNextReview(result.status === 'scheduled' ? result.nextReview : null);
       if (result.status === 'scheduled' || result.status === 'started') setShowGuide(false);
@@ -574,7 +633,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
       startingRef.current = false;
       setStarting(false);
     }
-  }, [contentId, startSession]);
+  }, [contentId, contentTrack, startSession, studyTrack]);
 
   useEffect(() => {
     if (!autoStart || !contentLoaded || autoStarted.current) return;
@@ -585,6 +644,19 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
   const headerTitle = contentId
     ? `Estudo${contentTitle ? `: ${contentTitle}` : ''}`
     : 'Estudo Diário';
+  const activeEffectiveTrack = contentId ? contentTrack : studyTrack;
+  const isItalianSession = activeEffectiveTrack === 'ITALIANO';
+  const sessionTrackMeta = STUDY_TRACKS[activeEffectiveTrack];
+  const speechAvailable = isSpeechSupported();
+  const renderPageTitle = () => (
+    <HeaderTitleGroupStl>
+      <Title>{headerTitle}</Title>
+      <SessionTrackBadgeStl $accent={sessionTrackMeta.accent} $accentSoft={sessionTrackMeta.accentSoft}>
+        <span aria-hidden="true">{sessionTrackMeta.icon}</span>
+        <span>{sessionTrackMeta.label}</span>
+      </SessionTrackBadgeStl>
+    </HeaderTitleGroupStl>
+  );
 
   const flipCard = useCallback(() => {
     setFlipped((prev) => {
@@ -608,9 +680,20 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
     return previewReview(currentCard, rating).label;
   };
 
+  useEffect(() => {
+    return () => stopSpeech();
+  }, [currentCard?.id]);
+
   // Atalhos de teclado: Espaço vira a carta; 1-4 avaliam (somente com a resposta visível)
   useEffect(() => {
-    if (!isSessionActive || isFinished || ending || !currentCard || currentCard.format === 'multiple-choice' && currentCard.options && currentCard.options.length >= 2) return;
+    if (
+      !isSessionActive ||
+      isFinished ||
+      ending ||
+      !currentCard ||
+      currentCard.format === 'cloze' ||
+      (currentCard.format === 'multiple-choice' && currentCard.options && currentCard.options.length >= 2)
+    ) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -661,7 +744,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
     if (nextReview && !showGuide) {
       return (
         <div>
-          <PageHeader><Title>{headerTitle}</Title></PageHeader>
+          <PageHeader>{renderPageTitle()}</PageHeader>
           <EmptyState>
             <EmptyTitle>Revisões em dia</EmptyTitle>
             <EmptyDesc>
@@ -674,7 +757,11 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
             <StudyActions>
               <PrimaryButton disabled={starting} onClick={() => void handleStart()}>Verificar fila</PrimaryButton>
               {contentId && <PrimaryButton disabled={starting} onClick={() => void handleStart(true)}>Praticar agora</PrimaryButton>}
-              {studyGuide.length > 0 && <PrimaryButton onClick={openGuide}>Ler apostila (30%)</PrimaryButton>}
+              {studyGuide.length > 0 && (
+                <PrimaryButton onClick={openGuide}>
+                  {isItalianSession ? 'Ler texto (40%)' : 'Ler apostila (30%)'}
+                </PrimaryButton>
+              )}
               <Link to="/biblioteca">Voltar à biblioteca</Link>
             </StudyActions>
           </EmptyState>
@@ -686,7 +773,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
       return (
         <div>
           <PageHeader>
-            <Title>{headerTitle}</Title>
+            {renderPageTitle()}
           </PageHeader>
           <EmptyState>
             <EmptyIcon>📭</EmptyIcon>
@@ -694,7 +781,11 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
             <EmptyDesc>
               Este conteúdo ainda não tem cards disponíveis para estudar. Verifique se os flashcards foram gerados ou estude outro conteúdo.
             </EmptyDesc>
-            {studyGuide.length > 0 && <PrimaryButton onClick={openGuide}>Ler apostila (30%)</PrimaryButton>}
+            {studyGuide.length > 0 && (
+              <PrimaryButton onClick={openGuide}>
+                {isItalianSession ? 'Ler texto (40%)' : 'Ler apostila (30%)'}
+              </PrimaryButton>
+            )}
             <AddButtonStyled to="/biblioteca" style={{ textDecoration: 'none' }}>📚 Voltar à Biblioteca</AddButtonStyled>
           </EmptyState>
         </div>
@@ -705,17 +796,23 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
       return (
         <div>
           <PageHeader>
-            <Title>{headerTitle}</Title>
+            {renderPageTitle()}
           </PageHeader>
           <StudyGuidePanel>
-            <StudySectionTitle>Etapa 1 de 2 — Conteúdo (30%)</StudySectionTitle>
+            <StudySectionTitle>
+              {isItalianSession
+                ? 'Etapa 1 de 2 — Leitura Compreensível (40%)'
+                : 'Etapa 1 de 2 — Conteúdo (30%)'}
+            </StudySectionTitle>
             <StudyGuideIntro>
-              Reserve cerca de 30% do tempo da sessão para esta leitura; use os 70% restantes para praticar. A proporção é uma meta de estudo, sem cronômetro obrigatório. Somente as questões aparecem como flashcards.
+              {isItalianSession
+                ? 'Reserve cerca de 40% da sessão para ler e ouvir as frases em contexto; use os 60% restantes para praticar os cartões no SM-2.'
+                : 'Reserve cerca de 30% do tempo da sessão para esta leitura; use os 70% restantes para praticar. A proporção é uma meta de estudo, sem cronômetro obrigatório. Somente as questões aparecem como flashcards.'}
             </StudyGuideIntro>
             {startError && <p role="alert">Não foi possível carregar suas questões. Tente novamente.</p>}
             <GuideActionsStl>
               <PrimaryButton disabled={starting} onClick={() => void handleStart()}>
-                Continuar questões (70%)
+                {isItalianSession ? 'Continuar prática (60%)' : 'Continuar questões (70%)'}
               </PrimaryButton>
             </GuideActionsStl>
             {hasStoredPdf && (
@@ -735,19 +832,23 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
                 </ol>
               </TopicNavigationStl>
             )}
-            {studyGuide.map((section, index) => (
-              <StudySection key={index}>
-                <StudySectionTitle id={`topico-${index + 1}`} tabIndex={-1}>{section.title}</StudySectionTitle>
-                {section.executiveSummary && <StudySectionText><strong>{section.executiveSummary}</strong></StudySectionText>}
-                {section.content.split(/\r?\n[ \t]*\r?\n/).filter(text => text.trim()).map((text, paragraph) => (
-                  <StudySectionText key={paragraph}>{text.trim()}</StudySectionText>
-                ))}
-                {section.azureScenario && <StudySectionText><strong>Cenário no Azure. </strong>{section.azureScenario}</StudySectionText>}
-                {section.decisionCriteria && <StudySectionText><strong>Critério de decisão. </strong>{section.decisionCriteria}</StudySectionText>}
-                <ExamTrapCallout traps={section.gotchas || []} />
-                <DecisionMatrix table={section.comparisonTable} />
-              </StudySection>
-            ))}
+            {isItalianSession ? (
+              <ItalianReadingPanel sections={studyGuide} />
+            ) : (
+              studyGuide.map((section, index) => (
+                <StudySection key={index}>
+                  <StudySectionTitle id={`topico-${index + 1}`} tabIndex={-1}>{section.title}</StudySectionTitle>
+                  {section.executiveSummary && <StudySectionText><strong>{section.executiveSummary}</strong></StudySectionText>}
+                  {section.content.split(/\r?\n[ \t]*\r?\n/).filter(text => text.trim()).map((text, paragraph) => (
+                    <StudySectionText key={paragraph}>{text.trim()}</StudySectionText>
+                  ))}
+                  {section.azureScenario && <StudySectionText><strong>Cenário no Azure. </strong>{section.azureScenario}</StudySectionText>}
+                  {section.decisionCriteria && <StudySectionText><strong>Critério de decisão. </strong>{section.decisionCriteria}</StudySectionText>}
+                  <ExamTrapCallout traps={section.gotchas || []} />
+                  <DecisionMatrix table={section.comparisonTable} />
+                </StudySection>
+              ))
+            )}
             <StudyActions>
               <Link to="/biblioteca" style={{ alignSelf: 'center', color: theme.colors.text.secondary }}>
                 Voltar à biblioteca
@@ -775,9 +876,17 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
           {noCards && <p role="status">Não há questões disponíveis para a revisão diária.</p>}
           <div style={{ display: 'flex', gap: theme.spacing[3], flexWrap: 'wrap', justifyContent: 'center' }}>
             <PrimaryButton disabled={starting} onClick={() => void handleStart()}>
-              {studyGuide.length > 0 ? 'Continuar questões (70%)' : 'Iniciar revisão das questões'}
+              {studyGuide.length > 0
+                ? isItalianSession
+                  ? 'Continuar prática (60%)'
+                  : 'Continuar questões (70%)'
+                : 'Iniciar revisão das questões'}
             </PrimaryButton>
-            {studyGuide.length > 0 && <PrimaryButton onClick={openGuide}>Ler apostila (30%)</PrimaryButton>}
+            {studyGuide.length > 0 && (
+              <PrimaryButton onClick={openGuide}>
+                {isItalianSession ? 'Ler texto (40%)' : 'Ler apostila (30%)'}
+              </PrimaryButton>
+            )}
             {contentId && (
               <Link to="/biblioteca" style={{ alignSelf: 'center', fontSize: theme.fontSizes.sm, color: theme.colors.text.secondary }}>
                 ← Voltar à biblioteca
@@ -833,7 +942,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
               <CompleteStatLabel>Taxa de acerto</CompleteStatLabel>
             </CompleteStat>
           </CompleteStats>
-          {autoStart ? <Link to={`/?exam=${exam}#proximo-estudo`}>Ver o próximo estudo</Link>
+          {autoStart ? <Link to={`/?track=${contentId ? contentTrack : studyTrack}#proximo-estudo`}>Ver o próximo estudo</Link>
             : <PrimaryButton onClick={() => setFinalized(false)}>Voltar ao estudo</PrimaryButton>}
         </SessionComplete>
       </div>
@@ -871,7 +980,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
   return (
     <div>
       <PageHeader>
-        <Title>{headerTitle}</Title>
+        {renderPageTitle()}
         <SessionStats>
           <Stat>
             <StatValue color={theme.colors.brand.primary}>
@@ -896,14 +1005,26 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
 
       <FlashcardContainer>
         <PhaseIndicator>
-          {session.practice ? 'Treino extra · agendamento preservado' : '✍️ Etapa 2 de 2 — Questões (70%) · recuperação ativa'}
+          {session.practice
+            ? 'Treino extra · agendamento preservado'
+            : isItalianSession
+              ? '✍️ Etapa 2 de 2 — Prática Contextual (60%) · recuperação ativa'
+              : '✍️ Etapa 2 de 2 — Questões (70%) · recuperação ativa'}
         </PhaseIndicator>
 
         {nextReturn && <p role="status">Uma questão volta nesta sessão às{' '}
           <time dateTime={nextReturn}>{new Date(nextReturn).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>.
         </p>}
 
-        {currentCard.format === 'multiple-choice' && currentCard.options && currentCard.options.length >= 2 ? (
+        {currentCard.format === 'cloze' ? (
+          <ClozeCard
+            key={session.currentIndex}
+            card={currentCard}
+            grading={isGrading || ending}
+            getReviewInterval={getReviewInterval}
+            onGrade={gradeCard}
+          />
+        ) : currentCard.format === 'multiple-choice' && currentCard.options && currentCard.options.length >= 2 ? (
           <MultipleChoiceCard
             key={session.currentIndex}
             card={currentCard}
@@ -917,16 +1038,45 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
               <FlashcardInner $flipped={flipped}>
                 <FlashcardFace>
                   <CardTag bg="#dbeafe" color="#1d4ed8">
-                    ❓ Questão
+                    {isItalianSession ? '🇮🇹 Italiano' : '❓ Questão'}
                     {currentCard.tags[0] ? ` · ${currentCard.tags[0]}` : ''}
                   </CardTag>
                   <CardContent>{currentCard.front}</CardContent>
+                  {speechAvailable && currentCard.languageMeta?.audioText && (
+                    <FlipAudioRowStl onClick={(e) => e.stopPropagation()}>
+                      <FlipAudioBtnStl
+                        type="button"
+                        onClick={() => speakItalian(currentCard.languageMeta?.audioText || '', 1)}
+                      >
+                        🔊 Ouvir (1x)
+                      </FlipAudioBtnStl>
+                      <FlipAudioBtnStl
+                        type="button"
+                        onClick={() => speakItalian(currentCard.languageMeta?.audioText || '', 0.75)}
+                      >
+                        🐢 0.75x
+                      </FlipAudioBtnStl>
+                    </FlipAudioRowStl>
+                  )}
+                  {currentCard.languageMeta?.phoneticHint && (
+                    <CardSource style={{ marginBottom: 8 }}>🗣️ {currentCard.languageMeta.phoneticHint}</CardSource>
+                  )}
                   <CardSource>📖 {currentCard.tags.join(', ') || 'Conteúdo'}</CardSource>
                   <FlipHint>💡 Clique ou pressione Espaço para virar</FlipHint>
                 </FlashcardFace>
                 <FlashcardBack>
                   <CardTag bg="#ede9fe" color="#7c3aed">Resposta</CardTag>
                   <CardContent>{currentCard.back}</CardContent>
+                  {speechAvailable && currentCard.languageMeta?.audioText && (
+                    <FlipAudioRowStl onClick={(e) => e.stopPropagation()}>
+                      <FlipAudioBtnStl
+                        type="button"
+                        onClick={() => speakItalian(currentCard.languageMeta?.audioText || '', 1)}
+                      >
+                        🔊 Ouvir (1x)
+                      </FlipAudioBtnStl>
+                    </FlipAudioRowStl>
+                  )}
                   <CardSource>📖 {currentCard.tags.join(', ') || 'Conteúdo'}</CardSource>
                   <FlipHint>💡 Clique para voltar</FlipHint>
                 </FlashcardBack>

@@ -5,11 +5,51 @@
 import styled from 'styled-components';
 import { useState, useEffect } from 'react';
 import { useTheme } from '../theme';
+import { STUDY_TRACKS, useStudyTrack } from '../context/StudyTrackContext';
 import { contentService, sessionService } from '../storage';
 import type { StudySession } from '../types';
 
 const PageHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing[4]};
   margin-bottom: ${({ theme }) => theme.spacing[8]};
+`;
+
+const TrackFilterGroupStl = styled.div`
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: ${({ theme }) => theme.radii.full};
+  background: ${({ theme }) => theme.colors.background.secondary};
+  border: 1px solid ${({ theme }) => theme.colors.border.primary};
+`;
+
+const TrackFilterBtnStl = styled.button<{ $active: boolean }>`
+  padding: 6px 14px;
+  border-radius: ${({ theme }) => theme.radii.full};
+  border: none;
+  background: ${({ theme, $active }) => ($active ? theme.colors.brand.primary : 'transparent')};
+  color: ${({ theme, $active }) => ($active ? '#ffffff' : theme.colors.text.secondary)};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: ${({ theme }) => theme.fontWeights.semibold};
+  cursor: pointer;
+`;
+
+const SessionTrackTagStl = styled.span<{ $accent: string; $accentSoft: string }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: ${({ theme }) => theme.radii.full};
+  font-size: 11px;
+  font-weight: ${({ theme }) => theme.fontWeights.bold};
+  color: ${({ $accent }) => $accent};
+  background: ${({ $accentSoft }) => $accentSoft};
+  margin-bottom: 4px;
 `;
 
 const Title = styled.h1`
@@ -139,6 +179,8 @@ const EmptyState = styled.div`
 
 export function Atividade() {
   const theme = useTheme();
+  const { activeTrack, trackMeta } = useStudyTrack();
+  const [showAllTracks, setShowAllTracks] = useState(false);
   const [sessions, setSessions] = useState<StudySession[]>([]);
   const [contentTitles, setContentTitles] = useState<Record<string, string>>({});
   const [totals, setTotals] = useState({
@@ -150,8 +192,10 @@ export function Atividade() {
 
   useEffect(() => {
     const loadData = async () => {
+      setLoading(true);
       try {
-        const allSessions = await sessionService.getRecent(100);
+        const filterTrack = showAllTracks ? undefined : activeTrack;
+        const allSessions = await sessionService.getRecent(100, filterTrack);
         setSessions(allSessions);
         const ids = [...new Set(allSessions.flatMap(session => session.contentIds ?? []))];
         try {
@@ -160,7 +204,7 @@ export function Atividade() {
           console.error('Erro ao carregar temas das sessões:', error);
         }
 
-        const totalStats = await sessionService.getTotalStats();
+        const totalStats = await sessionService.getTotalStats(filterTrack);
         setTotals({
           cards: totalStats.totalCards,
           time: totalStats.totalTime,
@@ -174,7 +218,7 @@ export function Atividade() {
     };
 
     loadData();
-  }, []);
+  }, [activeTrack, showAllTracks]);
 
   if (loading) {
     return (
@@ -189,8 +233,20 @@ export function Atividade() {
       <PageHeader>
         <div>
           <Title>Histórico de Atividade</Title>
-          <Subtitle>Seu caminho rumo à certificação Microsoft Azure</Subtitle>
+          <Subtitle>
+            {showAllTracks
+              ? 'Histórico consolidado de todas as trilhas de estudo'
+              : `${trackMeta.icon} ${trackMeta.label} — ${trackMeta.subtitle}`}
+          </Subtitle>
         </div>
+        <TrackFilterGroupStl role="group" aria-label="Filtrar histórico por trilha">
+          <TrackFilterBtnStl type="button" $active={!showAllTracks} onClick={() => setShowAllTracks(false)}>
+            {trackMeta.icon} {trackMeta.shortLabel}
+          </TrackFilterBtnStl>
+          <TrackFilterBtnStl type="button" $active={showAllTracks} onClick={() => setShowAllTracks(true)}>
+            Todas
+          </TrackFilterBtnStl>
+        </TrackFilterGroupStl>
       </PageHeader>
 
       <SummaryGrid>
@@ -219,9 +275,15 @@ export function Atividade() {
           </EmptyState>
         ) : (
           <SessionList>
-            {sessions.map((s) => (
+            {sessions.map((s) => {
+              const sTrack = STUDY_TRACKS[s.studyTrack ?? 'AI-200'];
+              return (
               <SessionItem key={s.id}>
                 <SessionInfo>
+                  <SessionTrackTagStl $accent={sTrack.accent} $accentSoft={sTrack.accentSoft}>
+                    <span aria-hidden="true">{sTrack.icon}</span>
+                    <span>{sTrack.shortLabel}</span>
+                  </SessionTrackTagStl>
                   <SessionDate>
                     {new Date(s.startedAt).toLocaleDateString('pt-BR', { 
                       day: '2-digit', month: 'long', year: 'numeric' 
@@ -252,7 +314,8 @@ export function Atividade() {
                   </StatPill>
                 </SessionStats>
               </SessionItem>
-            ))}
+              );
+            })}
           </SessionList>
         )}
       </HistorySection>

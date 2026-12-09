@@ -96,13 +96,13 @@ Sempre que uma nova atualização, funcionalidade ou refatoração for solicitad
 
 Ao atuar no projeto **SafeZone Studies**:
 
-* **NUNCA deduza ou altere o nicho do projeto de forma arbitrária**. Este projeto é especificamente um preparatório e gestor de estudos para certificações Microsoft Azure (**AI-200** e **AI-103**), com ingestão de conteúdos, geração de apostilas estruturadas e flashcards com repetição espaçada.
+* **NUNCA deduza ou altere o nicho do projeto de forma arbitrária**. Este projeto é especificamente um preparatório e gestor de estudos para certificações Microsoft Azure (**AI-200** e **AI-103**) **e** o módulo de aprendizado de idiomas **Italiano do Zero (`A0 → A2`)**, com isolamento estrito por `study_track`.
 * **Respeite a arquitetura e fluxos existentes**:
   - A persistência oficial do projeto é em **Supabase BaaS (PostgreSQL + RLS + Supabase Auth por e-mail/senha)**.
   - Arquivos e apostilas são armazenados no Supabase Storage (bucket `study-assets`) com isolamento estrito via políticas `auth.uid() = user_id`.
   - Ingestão de notas Markdown (`.md`) do Google NotebookLM particionadas por tópicos e cabeçalhos (`#`, `##`, `###`).
   - Provedor de IA com Google Gemini (padrão) e conector para NVIDIA NIM (Llama 3.3 70B), sem dependência do legado OmniRoute.
-  - O fluxo de estudo adota a **metodologia 30/70**: aproximadamente **30% leitura de apostila com armadilhas Microsoft e tabelas comparativas**, e **70% questões práticas em flashcards e múltipla escolha**, utilizando o algoritmo **SM-2** na escala nominal de 1 a 4.
+  - O fluxo de estudo adota a **metodologia 30/70** nas certificações Azure (`AI-200` e `AI-103`: ~30% apostila com armadilhas e matrizes comparativas, ~70% questões práticas) e a **metodologia 40/60** no módulo `ITALIANO` (~40% leitura graduada $i+1$ com tradução sob demanda e pronúncia `it-IT`, ~60% cartões contextuais `cloze`, múltipla escolha e `flip`), ambos utilizando o algoritmo **SM-2** na escala nominal de 1 a 4.
 
 ---
 
@@ -226,9 +226,11 @@ certificacoesEstudos/
     │   ├── EstudoDiario/      # Rota "/estudo" — Sessão de estudo (aceita ?content=<id>)
     │   ├── Configuracoes/     # Rota "/config" — Configuração de temas, metas, IA e backup
     │   └── Atividade/         # Rota "/atividade" — Histórico detalhado e métricas de desempenho
+    ├── context/               # Contextos globais (AuthContext, StudyTrackContext)
     ├── components/            # Componentes visuais organizados por domínio
-    │   ├── layout/            # MainLayout, Sidebar, Header
-    │   ├── dashboard/         # Mentoria, gráficos de retenção e heatmap de atividade
+    │   ├── layout/            # MainLayout, Sidebar, Header (com TrackSwitcherStl)
+    │   ├── dashboard/         # Mentoria, gráficos, OfficialStudy e ItalianDashboardPanel
+    │   ├── study/             # ExamTrapCallout, DecisionMatrix, MultipleChoiceCard, ItalianReadingPanel, ClozeCard
     │   ├── flashcard/         # Cartão interativo, controles e visualizadores
     │   └── ui/                # Botões, modais, inputs, ícones SVG (Icons.tsx) e feedbacks
     ├── hooks/                 # Custom React Hooks
@@ -236,10 +238,13 @@ certificacoesEstudos/
     │   └── useStudySession.ts # Hook principal de estudo diário e repetição espaçada
     ├── services/              # Lógica de integração externa e regras de IA
     │   ├── contentIngestion.ts# Extração de PDF com PDF.js, web crawler e chunking
-    │   ├── aiService.ts       # Orquestração de prompts, provedores e balanceamento
+    │   ├── aiService.ts       # Orquestração de prompts (Azure 30/70 e Italiano 40/60) e balanceamento
     │   ├── aiMentorService.ts # Geração de insights personalizados de estudo
-    │   ├── studyTrail.ts     # Recomendações por prova, tópicos oficiais e prática espaçada
-    │   └── officialStudy.ts  # Curadoria e entrada de cartões confirmados na biblioteca
+    │   ├── studyTrail.ts     # Recomendações por prova Azure (AI-200 / AI-103)
+    │   ├── officialStudy.ts  # Curadoria e entrada de cartões confirmados na biblioteca
+    │   ├── italianTrack.ts    # Currículo guiado de 18 módulos de Italiano (A0 -> A2)
+    │   ├── italianStudyService.ts # Geração de aulas e Texto Diário com reciclagem de erros
+    │   └── ttsService.ts      # Wrapper Web Speech API para pronúncia gratuita it-IT (1x / 0.75x)
     ├── storage/               # Cliente HTTP que consome a API /api
     │   ├── index.ts           # Métodos de CRUD para conteúdos, flashcards, sessões
     │   └── syncService.ts     # Sincronização e exportação/importação de backups
@@ -303,9 +308,9 @@ React SPA (Frontend - Vite / Cloudflare Assets)
 | Tabela / Recurso | Descrição | Onde é persistido |
 | :--- | :--- | :--- |
 | `profiles` | Perfis de usuário sincronizados via trigger `handle_new_user` | Supabase (`public.profiles`) |
-| `contents` | Materiais de estudo (`title`, `chunks`, `study_guide`, `reviewed_count`, `mastery`, `last_studied`, `storage_path`) | Supabase (`public.contents`) |
-| `flashcards` | Questões de revisão com estado Anki SM-2 (`state`, `step_index`, `ease_factor`, `interval`, `repetitions`, `lapses`, `next_review`) | Supabase (`public.flashcards`) |
-| `study_sessions` | Histórico de sessões, tempo investido e contagens (`cards_reviewed`, `cards_correct`, `cards_again`, `cards_hard`, `cards_good`, `cards_easy`) | Supabase (`public.study_sessions`) |
+| `contents` | Materiais de estudo (`study_track`, `cefr_level`, `title`, `chunks`, `study_guide`, `reviewed_count`, `mastery`, `last_studied`, `storage_path`) | Supabase (`public.contents`) |
+| `flashcards` | Questões de revisão (`study_track`, `format` incluindo `cloze`, `language_meta`) com estado Anki SM-2 (`state`, `step_index`, `ease_factor`, `interval`, `repetitions`, `lapses`, `next_review`) | Supabase (`public.flashcards`) |
+| `study_sessions` | Histórico de sessões por trilha (`study_track`), tempo investido e contagens (`cards_reviewed`, `cards_correct`, `cards_again`, `cards_hard`, `cards_good`, `cards_easy`) | Supabase (`public.study_sessions`) |
 | `settings` | Preferências do usuário (tema, metas diárias, provedores de IA) | Supabase (`public.settings`) |
 | `study-assets` | Bucket privado para PDFs originais isolados por `auth.uid()` | Supabase Storage |
 
@@ -466,3 +471,10 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-08 | Agente IA | Adiciona code-splitting por rota (`React.lazy` + `Suspense`) em `AppRoutes.tsx` e remove 6 dependências sem uso do `package.json` (`dexie`, `idb`, `pdf-parse`, `@types/pdf-parse`, `cheerio`, `readability`). |
 | 2026-12-08 | Agente IA | P3: adiciona script `npm run test:unit`, corrige avisos do `oxlint` em `AuthContext.tsx` e `Configuracoes.tsx` e sincroniza seções arquiteturais do `AGENTS.md` com Supabase/Cloudflare e Anki SM-2. |
 | 2026-12-09 | Agente IA | Implementa redesign do shell (`Sidebar`, `Header` com breadcrumb, `MainLayout` com rodapé) e da página `Biblioteca` (KPIs em 5 colunas, filtros em pílula, visualização Grade/Lista, modais de edição/exclusão e `src/components/ui/Icons.tsx`). |
+| 2026-12-09 | Agente IA | ISSUE-01 (Trilhas Isoladas + Italiano): adiciona migration `supabase/migrations/20261209_study_tracks_and_italian.sql` (`study_track` em `contents`/`flashcards`/`study_sessions`, `cefr_level`, formato `cloze`, `language_meta`, backfill e índices), atualiza `src/types/index.ts` e adiciona filtros por `studyTrack` e `contentService.moveTrack` em `src/storage/index.ts`. |
+| 2026-12-09 | Agente IA | ISSUE-02 (Trilhas Isoladas + Italiano): cria `src/context/StudyTrackContext.tsx` (`STUDY_TRACKS`, `StudyTrackProvider`, `useStudyTrack`), integra em `src/App.tsx` e adiciona `TrackAccentBarStl`/`TrackSwitcherStl` no `Header`, além de exibição dinâmica da trilha ativa na `Sidebar` e `MainLayout`. |
+| 2026-12-09 | Agente IA | ISSUE-03 (Trilhas Isoladas + Italiano): isola filas SM-2 e contadores por `studyTrack` em `useStudySession`, `useLibrary`, `useContentProcessor`, `Dashboard`, `EstudoDiario`, `Biblioteca` (com opção de mover trilha), `NovoConteudo` (seletor explícito de campo e nível CEFR) e `Atividade`. |
+| 2026-12-09 | Agente IA | ISSUE-04 (Trilhas Isoladas + Italiano): adiciona `ITALIAN_SYSTEM_PROMPT`, `buildItalianContextPrompt`, `generateDailyItalianMaterial` e parsing de leitura bilingue/`cloze`/`languageMeta` em `src/services/aiService.ts`; cria currículo de 18 módulos em `src/services/italianTrack.ts` e gerador com reciclagem de erros em `src/services/italianStudyService.ts`. |
+| 2026-12-09 | Agente IA | ISSUE-05 (Trilhas Isoladas + Italiano): cria `src/services/ttsService.ts` (Web Speech API `it-IT` em `1.0x`/`0.75x`), `src/components/study/ItalianReadingPanel.tsx` (leitura bilingue com tradução sob demanda, vocabulário e falsos cognatos) e `src/components/study/ClozeCard.tsx` (`ClozeCardStl` integrado ao SM-2), integrando metodologia 40/60 em `src/pages/EstudoDiario.tsx`. |
+| 2026-12-09 | Agente IA | ISSUE-06 (Trilhas Isoladas + Italiano): cria `src/components/dashboard/ItalianDashboardPanel.tsx` (progresso `A0–A2` dos 18 módulos + gerador de Texto Diário com reciclagem de erros) e integra no `Dashboard.tsx` (quando `activeTrack === 'ITALIANO'`) e em `NovoConteudo.tsx`. |
+| 2026-12-09 | Agente IA | ISSUE-07 (Trilhas Isoladas + Italiano): adiciona testes unitários (`tests/unit/italianTrack.test.ts`), testes E2E Playwright (`tests/e2e/study-tracks-and-italian.spec.ts`), atualiza documentação em `AGENTS.md` e `README.md` e valida bateria completa (`lint`, `build`, `graph:circular`, `test:unit`, `test:e2e`). |

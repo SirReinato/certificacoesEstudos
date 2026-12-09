@@ -25,7 +25,7 @@ import {
   settingsService,
   initDB,
 } from '../storage';
-import type { Content, Flashcard, UserSettings } from '../types';
+import type { CefrLevel, Content, Flashcard, StudyTrackId, UserSettings } from '../types';
 import { useThemeControl } from '../theme';
 
 // ============================================
@@ -140,14 +140,15 @@ export function useContentProcessor() {
         );
       }
 
-      const examCode = detectExamCode(content);
-      const exam = await examService.get(examCode);
+      const targetTrack = content.studyTrack ?? detectExamCode(content);
+      const exam = targetTrack === 'ITALIANO' ? undefined : await examService.get(targetTrack);
       const aiResult = await generateFlashcardsFromContent(
         content,
-        examCode,
+        targetTrack,
         exam?.skills ?? [],
         config,
-        onAIProgress
+        onAIProgress,
+        { cefrLevel: content.cefrLevel }
       );
 
       if (aiResult.studyGuide.length === 0) {
@@ -158,10 +159,12 @@ export function useContentProcessor() {
         .filter((fc) => fc.front.trim() && fc.back.trim())
         .map((fc) => ({
           contentId,
+          studyTrack: targetTrack,
           front: fc.front,
           back: fc.back,
           format: fc.format || 'flip',
           options: fc.options,
+          languageMeta: fc.languageMeta,
           explanation: fc.explanation,
           tags: fc.tags,
           kind: 'question' as const,
@@ -197,7 +200,8 @@ export function useContentProcessor() {
     async (
       file: File,
       title: string,
-      tags: string[]
+      tags: string[],
+      options?: { studyTrack?: StudyTrackId; cefrLevel?: CefrLevel }
     ): Promise<{ content: Content }> => {
       setProcessing(true);
       setError(null);
@@ -208,9 +212,14 @@ export function useContentProcessor() {
         const { content } = await processPDFContent(file, title, tags, (percent, stage) =>
           updateProgress(stage ?? 'Extraindo texto do PDF...', 5 + percent * 0.35)
         );
+        const enrichedContent = {
+          ...content,
+          studyTrack: options?.studyTrack ?? detectExamCode(content as Content),
+          cefrLevel: options?.cefrLevel,
+        };
 
         updateProgress('Salvando conteúdo...', 45);
-        contentId = await contentService.create(content);
+        contentId = await contentService.create(enrichedContent);
         await contentService.uploadSourceFile(contentId, file);
         await contentService.update(contentId, {
           source: { ...content.source, pdfStored: true },
@@ -241,7 +250,8 @@ export function useContentProcessor() {
     async (
       url: string,
       title: string,
-      tags: string[]
+      tags: string[],
+      options?: { studyTrack?: StudyTrackId; cefrLevel?: CefrLevel }
     ): Promise<{ content: Content }> => {
       setProcessing(true);
       setError(null);
@@ -252,9 +262,14 @@ export function useContentProcessor() {
         const { content } = await processLinkContent(url, title, tags, (percent, stage) =>
           updateProgress(stage ?? 'Extraindo conteúdo...', 10 + percent * 0.3)
         );
+        const enrichedContent = {
+          ...content,
+          studyTrack: options?.studyTrack ?? detectExamCode(content as Content),
+          cefrLevel: options?.cefrLevel,
+        };
 
         updateProgress('Salvando conteúdo...', 45);
-        contentId = await contentService.create(content);
+        contentId = await contentService.create(enrichedContent);
 
         const savedContent = await contentService.getById(contentId);
         if (!savedContent) throw new Error('Falha ao salvar conteúdo');
@@ -281,7 +296,8 @@ export function useContentProcessor() {
     async (
       text: string,
       title: string,
-      tags: string[]
+      tags: string[],
+      options?: { studyTrack?: StudyTrackId; cefrLevel?: CefrLevel }
     ): Promise<{ content: Content }> => {
       setProcessing(true);
       setError(null);
@@ -290,9 +306,14 @@ export function useContentProcessor() {
       let contentId: string | null = null;
       try {
         const { content } = await processTextContent(text, title, tags);
+        const enrichedContent = {
+          ...content,
+          studyTrack: options?.studyTrack ?? detectExamCode(content as Content),
+          cefrLevel: options?.cefrLevel,
+        };
 
         updateProgress('Salvando conteúdo...', 45);
-        contentId = await contentService.create(content);
+        contentId = await contentService.create(enrichedContent);
 
         const savedContent = await contentService.getById(contentId);
         if (!savedContent) throw new Error('Falha ao salvar conteúdo');
@@ -319,7 +340,8 @@ export function useContentProcessor() {
     async (
       fileOrText: File | string,
       title: string,
-      tags: string[]
+      tags: string[],
+      options?: { studyTrack?: StudyTrackId; cefrLevel?: CefrLevel }
     ): Promise<{ content: Content }> => {
       setProcessing(true);
       setError(null);
@@ -328,9 +350,14 @@ export function useContentProcessor() {
       let contentId: string | null = null;
       try {
         const { content } = await processMarkdownContent(fileOrText, title, tags);
+        const enrichedContent = {
+          ...content,
+          studyTrack: options?.studyTrack ?? detectExamCode(content as Content),
+          cefrLevel: options?.cefrLevel,
+        };
 
         updateProgress('Salvando conteúdo...', 45);
-        contentId = await contentService.create(content);
+        contentId = await contentService.create(enrichedContent);
 
         if (typeof fileOrText !== 'string' && fileOrText instanceof File) {
           await contentService.uploadSourceFile(contentId, fileOrText);
@@ -372,7 +399,7 @@ export function useContentProcessor() {
 // ============================================
 // HOOK PARA BIBLIOTECA
 // ============================================
-export function useLibrary() {
+export function useLibrary(studyTrack?: StudyTrackId) {
   const [contents, setContents] = useState<Content[]>([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<{ total: number; byType: Record<string, number>; totalFlashcards: number } | null>(null);
@@ -381,8 +408,8 @@ export function useLibrary() {
     setLoading(true);
     try {
       const [data, statData] = await Promise.all([
-        contentService.getAll(),
-        contentService.getStats(),
+        contentService.getAll(studyTrack),
+        contentService.getStats(studyTrack),
       ]);
       setContents(data);
       setStats(statData);
@@ -392,7 +419,7 @@ export function useLibrary() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [studyTrack]);
 
   useEffect(() => {
     loadContents();
