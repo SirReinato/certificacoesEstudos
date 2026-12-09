@@ -63,6 +63,10 @@ async function mockStudy(page: Page, cards: ReturnType<typeof card>[], guide: ob
       } else {
         const rows = cards.filter(row => {
           if (params.has('content_id') && params.get('content_id') !== 'eq.' + row.content_id) return false;
+          const rowState = (row as { state?: string }).state ?? (row.last_reviewed || row.repetitions > 0 || row.lapses > 0 ? 'review' : 'new');
+          const stateFilter = params.get('state');
+          if (stateFilter?.startsWith('eq.') && rowState !== stateFilter.slice(3)) return false;
+          if (stateFilter?.startsWith('neq.') && rowState === stateFilter.slice(4)) return false;
           if (params.has('repetitions') && params.get('repetitions') !== 'eq.' + row.repetitions) return false;
           if (params.has('lapses') && params.get('lapses') !== 'eq.' + row.lapses) return false;
           if (params.get('last_reviewed') === 'is.null' && row.last_reviewed !== null) return false;
