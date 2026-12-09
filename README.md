@@ -58,3 +58,10 @@ A trilha da Home começa pela AI-200 e permite selecionar a AI-103. Com a IA dis
 A trilha AI-200 segue a sequência de contêineres, dados vetoriais, segurança, observabilidade e mensageria. Um tema avança após duas questões dele chegarem à segunda revisão espaçada. Os temas são uma seleção guiada, com acesso ao guia completo do exame.
 
 **Preparar reforço com IA** consulta a fonte oficial da habilidade, usa o provedor já configurado e apresenta até três cartões. Os cartões entram na biblioteca somente ao salvar. Sem IA, a leitura e o exercício continuam disponíveis.
+
+## Trilhas Isoladas & Modo Italiano do Zero (`A0 → A2`)
+
+O SafeZone Studies separa explicitamente cada campo de estudo através do seletor global no cabeçalho (`AI-200`, `AI-103` e `ITALIANO`), isolando filas SM-2, biblioteca, métricas e histórico no Supabase via `study_track`:
+
+- **Certificações Azure (`AI-200` e `AI-103`)**: Metodologia **30/70** com apostilas, armadilhas de prova, matrizes comparativas e curadoria oficial do Microsoft Learn.
+- **Italiano do Zero (`ITALIANO`)**: Metodologia **40/60** com leitura graduada bilingue ($i+1$, tradução oculta sob demanda), pronúncia gratuita `it-IT` (`1.0x` e `0.75x` via Web Speech API), guia fonético para falantes de português, alertas de falsos cognatos, cartões `cloze` contextuais no SM-2, trilha guiada de 18 módulos (`A0 → A1 → A2`) e gerador de **Texto Diário com IA** que recicla termos com erros recentes.

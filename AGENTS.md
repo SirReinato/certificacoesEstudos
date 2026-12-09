@@ -96,13 +96,13 @@ Sempre que uma nova atualização, funcionalidade ou refatoração for solicitad
 
 Ao atuar no projeto **SafeZone Studies**:
 
-* **NUNCA deduza ou altere o nicho do projeto de forma arbitrária**. Este projeto é especificamente um preparatório e gestor de estudos para certificações Microsoft Azure (**AI-200** e **AI-103**), com ingestão de conteúdos, geração de apostilas estruturadas e flashcards com repetição espaçada.
+* **NUNCA deduza ou altere o nicho do projeto de forma arbitrária**. Este projeto é especificamente um preparatório e gestor de estudos para certificações Microsoft Azure (**AI-200** e **AI-103**) **e** o módulo de aprendizado de idiomas **Italiano do Zero (`A0 → A2`)**, com isolamento estrito por `study_track`.
 * **Respeite a arquitetura e fluxos existentes**:
   - A persistência oficial do projeto é em **Supabase BaaS (PostgreSQL + RLS + Supabase Auth por e-mail/senha)**.
   - Arquivos e apostilas são armazenados no Supabase Storage (bucket `study-assets`) com isolamento estrito via políticas `auth.uid() = user_id`.
   - Ingestão de notas Markdown (`.md`) do Google NotebookLM particionadas por tópicos e cabeçalhos (`#`, `##`, `###`).
   - Provedor de IA com Google Gemini (padrão) e conector para NVIDIA NIM (Llama 3.3 70B), sem dependência do legado OmniRoute.
-  - O fluxo de estudo adota a **metodologia 30/70**: aproximadamente **30% leitura de apostila com armadilhas Microsoft e tabelas comparativas**, e **70% questões práticas em flashcards e múltipla escolha**, utilizando o algoritmo **SM-2** na escala nominal de 1 a 4.
+  - O fluxo de estudo adota a **metodologia 30/70** nas certificações Azure (`AI-200` e `AI-103`: ~30% apostila com armadilhas e matrizes comparativas, ~70% questões práticas) e a **metodologia 40/60** no módulo `ITALIANO` (~40% leitura graduada $i+1$ com tradução sob demanda e pronúncia `it-IT`, ~60% cartões contextuais `cloze`, múltipla escolha e `flip`), ambos utilizando o algoritmo **SM-2** na escala nominal de 1 a 4.
 
 ---
 
@@ -226,9 +226,11 @@ certificacoesEstudos/
     │   ├── EstudoDiario/      # Rota "/estudo" — Sessão de estudo (aceita ?content=<id>)
     │   ├── Configuracoes/     # Rota "/config" — Configuração de temas, metas, IA e backup
     │   └── Atividade/         # Rota "/atividade" — Histórico detalhado e métricas de desempenho
+    ├── context/               # Contextos globais (AuthContext, StudyTrackContext)
     ├── components/            # Componentes visuais organizados por domínio
-    │   ├── layout/            # MainLayout, Sidebar, Header
-    │   ├── dashboard/         # Mentoria, gráficos de retenção e heatmap de atividade
+    │   ├── layout/            # MainLayout, Sidebar, Header (com TrackSwitcherStl)
+    │   ├── dashboard/         # Mentoria, gráficos, OfficialStudy e ItalianDashboardPanel
+    │   ├── study/             # ExamTrapCallout, DecisionMatrix, MultipleChoiceCard, ItalianReadingPanel, ClozeCard
     │   ├── flashcard/         # Cartão interativo, controles e visualizadores
     │   └── ui/                # Botões, modais, inputs, ícones SVG (Icons.tsx) e feedbacks
     ├── hooks/                 # Custom React Hooks
@@ -236,10 +238,13 @@ certificacoesEstudos/
     │   └── useStudySession.ts # Hook principal de estudo diário e repetição espaçada
     ├── services/              # Lógica de integração externa e regras de IA
     │   ├── contentIngestion.ts# Extração de PDF com PDF.js, web crawler e chunking
-    │   ├── aiService.ts       # Orquestração de prompts, provedores e balanceamento
+    │   ├── aiService.ts       # Orquestração de prompts (Azure 30/70 e Italiano 40/60) e balanceamento
     │   ├── aiMentorService.ts # Geração de insights personalizados de estudo
-    │   ├── studyTrail.ts     # Recomendações por prova, tópicos oficiais e prática espaçada
-    │   └── officialStudy.ts  # Curadoria e entrada de cartões confirmados na biblioteca
+    │   ├── studyTrail.ts     # Recomendações por prova Azure (AI-200 / AI-103)
+    │   ├── officialStudy.ts  # Curadoria e entrada de cartões confirmados na biblioteca
+    │   ├── italianTrack.ts    # Currículo guiado de 18 módulos de Italiano (A0 -> A2)
+    │   ├── italianStudyService.ts # Geração de aulas e Texto Diário com reciclagem de erros
+    │   └── ttsService.ts      # Wrapper Web Speech API para pronúncia gratuita it-IT (1x / 0.75x)
     ├── storage/               # Cliente HTTP que consome a API /api
     │   ├── index.ts           # Métodos de CRUD para conteúdos, flashcards, sessões
     │   └── syncService.ts     # Sincronização e exportação/importação de backups
@@ -472,3 +477,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-09 | Agente IA | ISSUE-04 (Trilhas Isoladas + Italiano): adiciona `ITALIAN_SYSTEM_PROMPT`, `buildItalianContextPrompt`, `generateDailyItalianMaterial` e parsing de leitura bilingue/`cloze`/`languageMeta` em `src/services/aiService.ts`; cria currículo de 18 módulos em `src/services/italianTrack.ts` e gerador com reciclagem de erros em `src/services/italianStudyService.ts`. |
 | 2026-12-09 | Agente IA | ISSUE-05 (Trilhas Isoladas + Italiano): cria `src/services/ttsService.ts` (Web Speech API `it-IT` em `1.0x`/`0.75x`), `src/components/study/ItalianReadingPanel.tsx` (leitura bilingue com tradução sob demanda, vocabulário e falsos cognatos) e `src/components/study/ClozeCard.tsx` (`ClozeCardStl` integrado ao SM-2), integrando metodologia 40/60 em `src/pages/EstudoDiario.tsx`. |
 | 2026-12-09 | Agente IA | ISSUE-06 (Trilhas Isoladas + Italiano): cria `src/components/dashboard/ItalianDashboardPanel.tsx` (progresso `A0–A2` dos 18 módulos + gerador de Texto Diário com reciclagem de erros) e integra no `Dashboard.tsx` (quando `activeTrack === 'ITALIANO'`) e em `NovoConteudo.tsx`. |
+| 2026-12-09 | Agente IA | ISSUE-07 (Trilhas Isoladas + Italiano): adiciona testes unitários (`tests/unit/italianTrack.test.ts`), testes E2E Playwright (`tests/e2e/study-tracks-and-italian.spec.ts`), atualiza documentação em `AGENTS.md` e `README.md` e valida bateria completa (`lint`, `build`, `graph:circular`, `test:unit`, `test:e2e`). |
