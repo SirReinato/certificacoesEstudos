@@ -44,7 +44,9 @@ test('prepara cartões com fonte oficial e aguarda a confirmação para gravar',
   await page.getByRole('link', { name: /configurações/i }).first().click();
   await expect(page.getByRole('heading', { name: /configurações/i })).toBeVisible();
   await page.getByRole('link', { name: /dashboard/i }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   await page.getByText('Estudar o reforço preparado', { exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Reforço preparado' })).toBeVisible();
   expect(sourceRequests).toBe(1);
   await page.getByRole('button', { name: 'Salvar cartões na biblioteca' }).click();
   await expect(page.getByText('1 cartão adicionado à biblioteca.')).toBeVisible();

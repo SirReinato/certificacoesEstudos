@@ -161,34 +161,28 @@ Ao atuar no projeto **SafeZone Studies**:
 | `npm run build` | Compila o TypeScript (`tsc -b`) e gera o bundle de produção via Vite em `dist/` |
 | `npm run preview` | Executa um servidor local servindo a pasta de produção `dist/` na porta 4173 |
 | `npm run lint` | Executa a verificação estática de código com Oxlint |
+| `npm run test:unit` | Executa a suíte unitária do motor Anki SM-2 (`node --test tests/unit/*.test.ts`) |
 | `npm run test:e2e` | Executa a suíte de testes funcionais E2E com Playwright em modo headless |
 | `npm run db:migrate-sqlite`| Executa a migração de dados do SQLite local legado (`data/safezone.db`) para o Supabase |
 | `npm run graph:generate` | Gera o relatório de dependências de `src/` via Madge |
 | `npm run graph:circular` | Varre `src/` em busca de dependências circulares |
 | `npm run graph:deps` | Exibe o resumo quantitativo de dependências de `src/` |
 
-### 3.1 Orquestração Dev Unificada (`npm run dev`)
+### 3.1 Desenvolvimento Local (`npm run dev`)
 
-O comando `npm run dev` gerencia a inicialização paralela da API backend e do servidor frontend do Vite:
-* O backend roda em `http://localhost:3001`.
-* O frontend Vite roda em `http://localhost:5173`.
-* O Vite realiza o proxy transparente de qualquer chamada `/api/*` diretamente para a porta `3001`, eliminando problemas de CORS durante o desenvolvimento.
+O comando `npm run dev` inicia o servidor frontend Vite (`http://localhost:5173`), conectado diretamente ao Supabase BaaS (PostgreSQL + Auth + Storage) e com proxies opcionais configurados no `vite.config.ts` (ex: `/api/nvidia`). Em produção (Cloudflare Workers), as rotas `/api/ai/*` são atendidas por `server/worker-ai.mjs`.
 
 ---
 
 ## 4. Variáveis de ambiente e configuração
 
-No deploy Cloudflare, `VITE_MANAGED_AI=true` seleciona `POST /api/ai/gemini` e `POST /api/ai/nvidia`. O Worker `server/worker-ai.mjs` valida o token em `/auth/v1/user` no Supabase, exige e-mail confirmado na lista `AI_ALLOWED_EMAILS`, limita requisições por usuário e lê `GEMINI_API_KEY` e `NVIDIA_API_KEY` como segredos de runtime. A rota POST /api/ai/source consulta apenas páginas Azure do Microsoft Learn para contas verificadas e aplica a mesma cota por usuário. A tela Configurações indica IA gerenciada e oculta campos de chave e endpoint quando não se aplicam. O build usa somente a configuração pública do Supabase e o sinalizador de IA gerenciada.
+No deploy Cloudflare, `VITE_MANAGED_AI=true` seleciona `POST /api/ai/gemini` e `POST /api/ai/nvidia`. O Worker `server/worker-ai.mjs` valida o token em `/auth/v1/user` no Supabase, exige e-mail confirmado na lista `AI_ALLOWED_EMAILS`, limita requisições por usuário e lê `GEMINI_API_KEY` e `NVIDIA_API_KEY` como segredos de runtime. A rota `POST /api/ai/source` consulta apenas páginas Azure do Microsoft Learn para contas verificadas e aplica a mesma cota por usuário. A tela Configurações indica IA gerenciada e oculta campos de chave e endpoint quando não se aplicam. O build usa somente a configuração pública do Supabase (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) e o sinalizador de IA gerenciada.
 
-
-* **Ambiente do Servidor Node**:
-  - `PORT`: Porta de execução da API (padrão: `3001`).
-  - `DB_PATH`: Caminho do arquivo SQLite (padrão: `data/safezone.db`). Se alterado, a pasta de uploads de PDF será alocada adjacente a esse caminho.
 * **Ambiente Client-Side (Vite)**:
-  - Quaisquer variáveis expostas ao frontend devem utilizar o prefixo `VITE_`.
-* **Chaves de IA**:
-  - Chaves de API (Gemini, OpenAI, Anthropic, Azure OpenAI, Ollama, OmniRoute) são configuradas pelo próprio usuário na tela `/config` da interface e persistidas com segurança na tabela `settings` do SQLite local.
-  - **NUNCA** registre nem comite chaves de API, valores de `.env` locais ou dados confidenciais nos arquivos do repositório. O banco e o `.env` são dados locais.
+  - Quaisquer variáveis expostas ao frontend devem utilizar o prefixo `VITE_` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_MANAGED_AI`).
+* **Chaves de IA (modo BYOK / local)**:
+  - Quando não está em modo gerenciado, chaves de API (Gemini, NVIDIA NIM, OpenAI, Anthropic, Azure OpenAI, Ollama) são configuradas pelo usuário na tela `/config` e persistidas na tabela `settings` do Supabase com isolamento por RLS (`(select auth.uid()) = user_id`).
+  - **NUNCA** registre nem comite chaves de API, valores de `.env` locais ou dados confidenciais nos arquivos do repositório.
 
 ---
 
@@ -201,10 +195,15 @@ certificacoesEstudos/
 ├── data/                      # Banco de dados e armazenamento local (ignorado pelo Git)
 │   ├── safezone.db            # Banco SQLite local
 │   └── uploads/               # Arquivos PDF originais salvos por conteúdo
-├── server/                    # Backend nativo Node.js
-│   └── index.mjs              # API HTTP, schema SQLite, migrações, rotas e handlers de arquivos
+├── server/                    # Workers e APIs de borda (Cloudflare) + legado Node
+│   ├── worker-ai.mjs          # Worker Cloudflare (/api/ai/gemini, /api/ai/nvidia, /api/ai/source)
+│   ├── official-source.mjs    # Extrator oficial do Microsoft Learn
+│   └── index.mjs              # Servidor Node/SQLite legado (usado apenas na migração local)
+├── supabase/
+│   └── migrations/            # Migrations SQL (schema, RLS initplan, índices, Anki SM-2)
 ├── public/                    # Assets estáticos e manifest do PWA (ícones, favicons)
-├── tests/                     # Testes funcionais e fluxos E2E com Playwright
+├── tests/                     # Testes unitários (node:test) e fluxos E2E com Playwright
+│   ├── unit/                  # Testes unitários (ex: sm2.test.ts)
 │   └── e2e/                   # Especificações de rotas e fluxos críticos
 ├── AGENTS.md                  # Este arquivo (Diretrizes, governança e documentação viva para IAs)
 ├── CLAUDE.md, GEMINI.md       # Arquivos ponteiro leves redirecionando para AGENTS.md
@@ -280,73 +279,35 @@ Para garantir consistência quando diferentes assistentes inspecionam o reposit�
 O fluxo de dados da aplicação opera da seguinte maneira:
 
 ```text
-React SPA (Frontend - porta 5173)
+React SPA (Frontend - Vite / Cloudflare Assets)
   │
-  ├─ src/pages & components
+  ├─ src/pages & components (code-splitting via React.lazy + Suspense)
   │    └─ src/hooks (useStudySession, useContentProcessor etc.)
-  │         └─ src/storage/index.ts (fetch client para /api)
-  │                 │
-  ▼                 ▼
-Vite Proxy (/api) → http://localhost:3001
-                    │
-                    ▼
-          Node.js HTTP Server (server/index.mjs)
-                    ├─ SQLite Local (data/safezone.db)
-                    └─ Storage de PDFs (data/uploads/)
+  │         ├─ src/storage/index.ts (@supabase/supabase-js + RLS)
+  │         │     └─ Supabase BaaS (PostgreSQL, Auth, Storage `study-assets`)
+  │         └─ src/services/ (aiService, officialStudy, contentIngestion)
+  │               └─ Cloudflare Worker (`server/worker-ai.mjs` em `/api/ai/*`)
 ```
 
 ### Princípios de Responsabilidade:
 1. **Componentes/Páginas**: Cuidam exclusivamente da renderização visual e captura de eventos do usuário.
 2. **Hooks**: Encapsulam a lógica de estado, seleções de cartões e transições de tela.
-3. **Storage (`src/storage/index.ts`)**: Centraliza as chamadas HTTP para `/api`, mantendo o frontend desacoplado da implementação do banco.
-4. **Server (`server/index.mjs`)**: Controla integridade relacional, migrações de schema SQLite e gravação física de uploads.
-5. **AI Services (`src/services/`)**: Processam PDFs e textos brutos, gerando chamadas estruturadas para LLMs.
+3. **Storage (`src/storage/index.ts`)**: Centraliza as chamadas ao Supabase (PostgreSQL e Storage), mantendo o frontend desacoplado de queries diretas.
+4. **Migrations (`supabase/migrations/`)**: Controlam integridade relacional, políticas RLS (`(select auth.uid())`), índices e evolução do schema.
+5. **AI Services (`src/services/`) & Worker (`server/worker-ai.mjs`)**: Processam PDFs/Markdown, geram apostilas e flashcards e validam sessões Supabase na borda.
 
 ---
 
-## 7. Modelo de dados, persistência e rotas da API
+## 7. Modelo de dados e persistência (Supabase PostgreSQL)
 
-O backend SQLite armazena as seguintes entidades centrais:
-
-| Tabela / Recurso | Descrição | Onde é persistido / consumido |
+| Tabela / Recurso | Descrição | Onde é persistido |
 | :--- | :--- | :--- |
-| `contents` | Materiais de estudo (título, texto extraído, chunks, apostila `studyGuide` em JSON, exame associado) | SQLite (`data/safezone.db`) |
-| `flashcards` | Questões de revisão vinculadas ao conteúdo (pergunta, resposta, explicação, métricas SM-2) | SQLite (`data/safezone.db`) |
-| `study_sessions` | Histórico de sessões de estudo realizadas, quantidade de revisões e tempo investido | SQLite (`data/safezone.db`) |
-| `settings` | Configurações do usuário (tema, metas diárias, provedores de IA, modelo e endpoints) | SQLite (`data/safezone.db`) |
-| `exams` | Objetivos e matrizes de certificação (AI-200, AI-103) | SQLite (`data/safezone.db`) |
-| `sync_meta` | Metadados de versão e integridade de dados para backup/restore | SQLite (`data/safezone.db`) |
-| `data/uploads/` | Armazenamento de arquivos binários dos PDFs originais vinculados a cada `content.id` | Disco local |
-
-> ⚠️ **Nota Importante sobre IndexedDB vs SQLite:** Comentários antigos ou textos residuais no código podem mencionar IndexedDB/Dexie. A persistência oficial e ativa do projeto é a **API SQLite via `server/index.mjs`**.
-
-### Rotas da API Backend (`server/index.mjs`):
-
-* **Conteúdos (`/api/contents`)**:
-  - `GET /api/contents`: Listagem e busca de materiais com filtros e paginação.
-  - `POST /api/contents`: Criação de novo material com texto e chunks fatiados.
-  - `GET /api/contents/:id`: Detalhe do conteúdo (incluindo `studyGuide`).
-  - `PUT /api/contents/:id`: Atualização de metadados e apostila.
-  - `DELETE /api/contents/:id`: Remoção de conteúdo e exclusão em cascata de flashcards e PDF vinculado.
-  - `GET /api/contents/stats`: Estatísticas agregadas de conteúdo.
-* **Upload e Leitura de PDFs (`/api/uploads`)**:
-  - `POST /api/uploads/:id`: Upload e gravação em disco (`data/uploads/`) do binário PDF original (até 50 MB).
-  - `GET /api/uploads/:id`: Leitura e streaming do arquivo original associado ao conteúdo.
-* **Flashcards (`/api/flashcards`)**:
-  - `GET /api/flashcards`: Listagem completa.
-  - `GET /api/flashcards/due`: Cartões vencidos agendados para revisão pelo SM-2.
-  - `GET /api/flashcards/new`: Novos cartões ainda não revisados.
-  - `POST /api/flashcards/batch`: Criação em lote de flashcards gerados por IA.
-  - `PUT /api/flashcards/:id`: Atualização de cartão (notas SM-2, repetições, facilidade).
-* **Sessões de Estudo (`/api/sessions`)**:
-  - `POST /api/sessions`: Registro de nova sessão de estudo.
-  - `PUT /api/sessions/:id`: Atualização de métricas e tempo da sessão.
-  - `GET /api/sessions/recent`: Histórico recente e mapa de calor.
-  - `GET /api/sessions/streak`: Contagem de dias consecutivos de estudo.
-* **Configurações, Exames e Sincronização**:
-  - `/api/settings`: Leitura e persistência de preferências e provedores de IA.
-  - `/api/exams`: Objetivos e matrizes AI-200 / AI-103.
-  - `/api/sync`: Exportação e importação completa em JSON (incluindo apostilas; arquivos de PDF originais em `data/uploads/` não entram no JSON) e reset geral.
+| `profiles` | Perfis de usuário sincronizados via trigger `handle_new_user` | Supabase (`public.profiles`) |
+| `contents` | Materiais de estudo (`title`, `chunks`, `study_guide`, `reviewed_count`, `mastery`, `last_studied`, `storage_path`) | Supabase (`public.contents`) |
+| `flashcards` | Questões de revisão com estado Anki SM-2 (`state`, `step_index`, `ease_factor`, `interval`, `repetitions`, `lapses`, `next_review`) | Supabase (`public.flashcards`) |
+| `study_sessions` | Histórico de sessões, tempo investido e contagens (`cards_reviewed`, `cards_correct`, `cards_again`, `cards_hard`, `cards_good`, `cards_easy`) | Supabase (`public.study_sessions`) |
+| `settings` | Preferências do usuário (tema, metas diárias, provedores de IA) | Supabase (`public.settings`) |
+| `study-assets` | Bucket privado para PDFs originais isolados por `auth.uid()` | Supabase Storage |
 
 ---
 
@@ -369,13 +330,9 @@ O backend SQLite armazena as seguintes entidades centrais:
    - O destaque **Estudar agora** mostra a fila diária de até 40 questões e abre a primeira questão em um clique. A Home mantém os contadores e a atividade recente. A curadoria reutiliza um rascunho por usuário, exame e tema durante a navegação, com validade de até 24 horas. A leitura do Microsoft Learn é preparada em segundo plano e os cartões aguardam confirmação.
    - Um tema em dia informa a próxima revisão e oferece o treino extra **Praticar agora**, que preserva o agendamento dos cartões e fica fora do histórico de sessões.
    - **Encerrar por hoje** salva o início e o fim, o tempo em segundos, o tema da sessão focada e as contagens acumuladas no Supabase. A conclusão automática usa o mesmo fluxo e aguarda as etapas de aprendizagem. Sessões sem avaliação não geram histórico. A tela Atividade aceita os campos legados de sessão. As consultas de data, ordem e sequência usam `started_at` para preservar a data original das sessões migradas.
-4. **Algoritmo de Repetição Espaçada (SM-2)**:
-   - Na revisão de flashcards, o usuário avalia o cartão entre quatro notas:
-     - `again` (nota 0/1): Errou ou esqueceu completamente. O cartão volta em 1 minuto na aprendizagem e em 10 minutos no reaprendizado. A sessão espera o retorno sem reavaliar antes do prazo.
-     - `hard` (nota 2/3): Lembrou com grande dificuldade (intervalo curto).
-     - `good` (nota 4): Lembrou no tempo adequado. O primeiro Bom de um cartão novo agenda 10 minutos, e o segundo leva à revisão no dia seguinte.
-     - `easy` (nota 5): Dominou o conceito (avanço mais longo).
-   - Os cálculos de repetição e intervalo encontram-se em `src/utils/sm2.ts`. Atalhos de teclado: `Espaço` vira o cartão, teclas `1`, `2`, `3` e `4` acionam a avaliação.
+4. **Algoritmo de Repetição Espaçada (Anki SM-2)**:
+   - Implementado em `src/utils/sm2.ts` com máquina de estados explícita (`new`, `learning`, `review`, `relearning`), `stepIndex`, `interval` (em dias), `easeFactor` (inicial `2.50`, piso `1.30`), passos de aprendizagem `[1, 10]` min, reaprendizagem `[10]` min, graduação em `1 dia` (`Good`) ou `4 dias` (`Easy`), monotonicidade (`Hard < Good < Easy`) e **Fuzz Factor** ao salvar revisões (`>= 2` dias), usando `previewReview` nos rótulos dos botões.
+   - Atalhos de teclado: `Espaço` vira o cartão, teclas `1`, `2`, `3` e `4` acionam a avaliação (`again`, `hard`, `good`, `easy`).
 
 ---
 
@@ -507,3 +464,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-08 | Agente IA | Respeita `dailyGoal.newCardsLimit` em `useStudySession`, grava métricas granulares (`cardsHard`, `cardsGood`, `cardsEasy`) e corrige `getStreak()` para usar o calendário local. |
 | 2026-12-08 | Agente IA | Otimiza políticas RLS com `(select auth.uid())`, cria índices em `study_sessions` (`20261208_rls_initplan_and_indexes.sql`) e atualiza `getDue`/`getNewCards`/`hasReviewed`/`getUpcoming` para filtrar por `state`. |
 | 2026-12-08 | Agente IA | Adiciona code-splitting por rota (`React.lazy` + `Suspense`) em `AppRoutes.tsx` e remove 6 dependências sem uso do `package.json` (`dexie`, `idb`, `pdf-parse`, `@types/pdf-parse`, `cheerio`, `readability`). |
+| 2026-12-08 | Agente IA | P3: adiciona script `npm run test:unit`, corrige avisos do `oxlint` em `AuthContext.tsx` e `Configuracoes.tsx` e sincroniza seções arquiteturais do `AGENTS.md` com Supabase/Cloudflare e Anki SM-2. |
