@@ -63,7 +63,7 @@ function inferCardState(
 ): CardState {
   if (!card.lastReviewed && !card.repetitions && !card.lapses) return 'new';
   if (reviewStage) return reviewStage;
-  return card.interval === 0 ? 'learning' : 'review';
+  return card.interval === 0 && card.repetitions === 0 ? 'learning' : 'review';
 }
 
 function toFlashcard(row: Record<string, unknown>): Flashcard {

@@ -43,7 +43,10 @@ export function useStudySession() {
     ]);
     const byId = new Map<string, Flashcard>();
     const isIntraDay = (card: Flashcard) => card.state === 'learning' || card.state === 'relearning';
-    const orderedDue = [...dueCards].sort((a, b) => Number(isIntraDay(b)) - Number(isIntraDay(a)));
+    const orderedDue = [...dueCards].sort((a, b) => {
+      const timeDiff = Date.parse(a.nextReview) - Date.parse(b.nextReview);
+      return timeDiff !== 0 ? timeDiff : Number(isIntraDay(b)) - Number(isIntraDay(a));
+    });
     for (const card of [...orderedDue, ...newCards]) {
       if (!byId.has(card.id)) byId.set(card.id, card);
     }

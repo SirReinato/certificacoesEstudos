@@ -96,7 +96,7 @@ export function resolveCardState(card: CardSchedulingInput): { state: CardState;
   if (legacyStage === 'relearning') {
     return { state: 'relearning', stepIndex: 0 };
   }
-  if (card.interval === 0) {
+  if (card.interval === 0 && card.repetitions === 0) {
     return { state: 'learning', stepIndex: 0 };
   }
   return { state: 'review', stepIndex: 0 };

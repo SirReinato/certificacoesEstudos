@@ -226,7 +226,7 @@ export function Header() {
     fontSizePx === 16
       ? 'Aumentar tamanho da fonte (atual: padrão 100%)'
       : fontSizePx === 18
-        ? 'Aumentar tamanho da fonte (atual: grande 112%)'
+        ? 'Aumentar tamanho da fonte (atual: grande 113%)'
         : 'Restaurar tamanho padrão da fonte (atual: extra grande 125%)';
 
   return (
