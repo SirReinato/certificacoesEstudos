@@ -499,3 +499,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | 2026-12-02 | Agente IA | A curadoria do Microsoft Learn passa a ler o corpo do artigo em páginas com titulo e texto em blocos separados. |
 | 2026-12-08 | Agente IA | Fase 1 Anki SM-2: adiciona colunas `state` e `step_index` em `flashcards` (`supabase/migrations/20261208_anki_sm2_state.sql`), atualiza `Flashcard`/`storage` e adiciona controle de escala de fonte (`A+`) no `Header` via `ThemeProvider`. |
+| 2026-12-08 | Agente IA | Fase 2 Anki SM-2: reescreve `src/utils/sm2.ts` com constantes padrão Anki, máquina de estados (`new`, `learning`, `review`, `relearning`), `applyFuzz`, `previewReview` e suíte unitária em `tests/unit/sm2.test.ts`. |
