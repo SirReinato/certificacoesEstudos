@@ -1,44 +1,83 @@
 /**
- * Header — Cabeçalho principal com ações globais
- * A navegação principal agora está no Sidebar
+ * Header — Cabeçalho principal com breadcrumb e ações globais
  */
 
 import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useThemeControl } from '../../theme';
-import { BrandLogo } from '../ui/BrandLogo';
+import { ChevronRightIcon, MenuIcon, MoonIcon, SunIcon } from '../ui/Icons';
 
 const HeaderWrapper = styled.header`
   position: sticky;
   top: 0;
   z-index: ${({ theme }) => theme.zIndices.sticky};
-  background: ${({ theme }) => theme.colors.background.primary};
+  background: ${({ theme }) =>
+    theme.name === 'dark' ? 'rgba(9, 13, 22, 0.82)' : 'rgba(255, 255, 255, 0.85)'};
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid ${({ theme }) => theme.colors.border.primary};
-  box-shadow: ${({ theme }) => theme.shadows.sm};
 `;
 
 const HeaderInner = styled.div`
   max-width: ${({ theme }) => theme.containers.xl};
   margin: 0 auto;
-  padding: 0 ${({ theme }) => theme.spacing[4]};
+  padding: 0 ${({ theme }) => theme.spacing[6]};
   height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing[4]};
+
+  @media (max-width: 640px) {
+    padding: 0 ${({ theme }) => theme.spacing[4]};
+  }
 `;
 
-const Logo = styled.div`
+const LeftGroupStl = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[3]};
+  min-width: 0;
+`;
+
+const BreadcrumbStl = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[2]};
-  cursor: pointer;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  min-width: 0;
+`;
+
+const BreadcrumbRootStl = styled.span`
+  font-weight: ${({ theme }) => theme.fontWeights.medium};
+  color: ${({ theme }) => theme.colors.text.tertiary};
+
+  @media (max-width: 640px) {
+    display: none;
+  }
+`;
+
+const BreadcrumbSepStl = styled.span`
+  color: ${({ theme }) => theme.colors.text.disabled};
+  display: inline-flex;
+
+  @media (max-width: 640px) {
+    display: none;
+  }
+`;
+
+const BreadcrumbCurrentStl = styled.span`
+  font-weight: ${({ theme }) => theme.fontWeights.semibold};
+  color: ${({ theme }) => theme.colors.text.primary};
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 `;
 
 const HeaderActions = styled.div`
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing[3]};
+  gap: ${({ theme }) => theme.spacing[2]};
 `;
 
 const FontSizeToggleStl = styled.button<{ $active: boolean }>`
@@ -46,9 +85,9 @@ const FontSizeToggleStl = styled.button<{ $active: boolean }>`
   align-items: center;
   justify-content: center;
   gap: ${({ theme }) => theme.spacing[1]};
-  height: 40px;
-  min-width: 40px;
-  padding: 0 ${({ theme }) => theme.spacing[2]};
+  height: 36px;
+  min-width: 36px;
+  padding: 0 ${({ theme }) => theme.spacing[3]};
   border-radius: ${({ theme }) => theme.radii.full};
   background: ${({ theme, $active }) =>
     $active ? theme.colors.brand.light : theme.colors.background.tertiary};
@@ -65,7 +104,6 @@ const FontSizeToggleStl = styled.button<{ $active: boolean }>`
   &:hover {
     background: ${({ theme }) => theme.colors.background.secondary};
     border-color: ${({ theme }) => theme.colors.border.secondary};
-    transform: scale(1.05);
   }
 
   &:focus-visible {
@@ -78,18 +116,17 @@ const ThemeToggle = styled.button`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: ${({ theme }) => theme.radii.full};
   background: ${({ theme }) => theme.colors.background.tertiary};
-  color: ${({ theme }) => theme.colors.text.primary};
+  color: #f59e0b;
   border: 1px solid ${({ theme }) => theme.colors.border.primary};
   transition: all ${({ theme }) => theme.transitions.fast};
 
   &:hover {
     background: ${({ theme }) => theme.colors.background.secondary};
     border-color: ${({ theme }) => theme.colors.border.secondary};
-    transform: scale(1.05);
   }
 
   &:focus-visible {
@@ -106,13 +143,13 @@ const UserButton = styled.button`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[2]};
-  padding: ${({ theme }) => theme.spacing[1]} ${({ theme }) => theme.spacing[3]};
+  padding: 4px 12px 4px 6px;
   border-radius: ${({ theme }) => theme.radii.full};
   background: ${({ theme }) => theme.colors.background.tertiary};
   border: 1px solid ${({ theme }) => theme.colors.border.primary};
   color: ${({ theme }) => theme.colors.text.primary};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  font-weight: ${({ theme }) => theme.fontWeights.medium};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: ${({ theme }) => theme.fontWeights.semibold};
   cursor: pointer;
   transition: all ${({ theme }) => theme.transitions.fast};
 
@@ -128,16 +165,16 @@ const UserButton = styled.button`
 `;
 
 const Avatar = styled.div`
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: ${({ theme }) => theme.radii.full};
-  background: ${({ theme }) => theme.gradients.ai.primary};
+  background: #4f46e5;
   display: flex;
   align-items: center;
   justify-content: center;
   color: white;
   font-weight: ${({ theme }) => theme.fontWeights.bold};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
 `;
 
 const Dropdown = styled.div<{ $open: boolean }>`
@@ -175,29 +212,21 @@ const DropdownItem = styled.button`
   &:hover {
     background: ${({ theme }) => theme.colors.background.tertiary};
   }
-
-  &:first-child {
-    border-radius: ${({ theme }) => theme.radii.lg} ${({ theme }) => theme.radii.lg} 0 0;
-  }
-
-  &:last-child {
-    border-radius: 0 0 ${({ theme }) => theme.radii.lg} ${({ theme }) => theme.radii.lg};
-  }
 `;
 
 const DropdownDivider = styled.div`
   height: 1px;
   background: ${({ theme }) => theme.colors.border.primary};
-  margin: ${({ theme }) => theme.spacing[2]} 0;
+  margin: ${({ theme }) => theme.spacing[1]} 0;
 `;
 
 const SidebarToggle = styled.button`
   display: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: ${({ theme }) => theme.radii.md};
+  width: 36px;
+  height: 36px;
+  border-radius: ${({ theme }) => theme.radii.lg};
   background: ${({ theme }) => theme.colors.background.tertiary};
   border: 1px solid ${({ theme }) => theme.colors.border.primary};
   color: ${({ theme }) => theme.colors.text.primary};
@@ -211,16 +240,24 @@ const SidebarToggle = styled.button`
   &:hover {
     background: ${({ theme }) => theme.colors.background.secondary};
   }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.brand.light};
-  }
 `;
+
+function getBreadcrumbLabel(pathname: string): string {
+  if (pathname === '/') return 'Dashboard';
+  if (pathname.startsWith('/estudo')) return 'Estudo Diário';
+  if (pathname.startsWith('/biblioteca/novo')) return 'Novo Conteúdo';
+  if (pathname.startsWith('/biblioteca')) return 'Biblioteca';
+  if (pathname.startsWith('/config')) return 'Configurações';
+  if (pathname.startsWith('/atividade')) return 'Atividade';
+  return 'SafeZone';
+}
 
 export function Header() {
   const { themeName, toggleTheme, fontSizePx, cycleFontSize } = useThemeControl();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const fontScalePercent = Math.round((fontSizePx / 16) * 100);
   const fontButtonTitle =
     fontSizePx === 16
@@ -229,12 +266,29 @@ export function Header() {
         ? 'Aumentar tamanho da fonte (atual: grande 113%)'
         : 'Restaurar tamanho padrão da fonte (atual: extra grande 125%)';
 
+  const currentPage = getBreadcrumbLabel(location.pathname);
+
   return (
     <HeaderWrapper>
       <HeaderInner>
-        <Logo>
-          <BrandLogo size={32} showText />
-        </Logo>
+        <LeftGroupStl>
+          <SidebarToggle
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('sidebar-mobile-toggle'))}
+            aria-label="Abrir menu lateral"
+            aria-controls="sidebar"
+          >
+            <MenuIcon size={18} />
+          </SidebarToggle>
+
+          <BreadcrumbStl>
+            <BreadcrumbRootStl>SafeZone Studies</BreadcrumbRootStl>
+            <BreadcrumbSepStl>
+              <ChevronRightIcon size={14} />
+            </BreadcrumbSepStl>
+            <BreadcrumbCurrentStl>{currentPage}</BreadcrumbCurrentStl>
+          </BreadcrumbStl>
+        </LeftGroupStl>
 
         <HeaderActions>
           <FontSizeToggleStl
@@ -249,15 +303,17 @@ export function Header() {
           </FontSizeToggleStl>
 
           <ThemeToggle
+            type="button"
             onClick={toggleTheme}
             aria-label={themeName === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'}
-            title={themeName === 'light' ? 'Modo escuro' : 'Modo claro'}
+            title={themeName === 'light' ? 'Modo escuro (Alt+T)' : 'Modo claro (Alt+T)'}
           >
-            {themeName === 'light' ? '🌙' : '☀️'}
+            {themeName === 'light' ? <MoonIcon size={16} /> : <SunIcon size={16} />}
           </ThemeToggle>
 
           <UserMenu>
             <UserButton
+              type="button"
               onClick={() => setUserMenuOpen(!userMenuOpen)}
               aria-expanded={userMenuOpen}
               aria-haspopup="true"
@@ -266,26 +322,34 @@ export function Header() {
               <span>Renato</span>
             </UserButton>
             <Dropdown $open={userMenuOpen} role="menu">
-              <DropdownItem role="menuitem" onClick={() => setUserMenuOpen(false)}>
-                Perfil
+              <DropdownItem
+                role="menuitem"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  navigate('/config');
+                }}
+              >
+                Configurações
               </DropdownItem>
-              <DropdownItem role="menuitem" onClick={() => setUserMenuOpen(false)}>
-                Preferências
+              <DropdownItem
+                role="menuitem"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  navigate('/atividade');
+                }}
+              >
+                Atividade
               </DropdownItem>
               <DropdownDivider />
-              <DropdownItem role="menuitem" style={{ color: 'var(--error)' }}>
-                Sair
+              <DropdownItem
+                role="menuitem"
+                onClick={() => setUserMenuOpen(false)}
+                style={{ color: '#f43f5e' }}
+              >
+                Fechar
               </DropdownItem>
             </Dropdown>
           </UserMenu>
-
-          <SidebarToggle
-            aria-label="Abrir menu lateral"
-            aria-expanded={false}
-            aria-controls="sidebar"
-          >
-            ☰
-          </SidebarToggle>
         </HeaderActions>
       </HeaderInner>
     </HeaderWrapper>

@@ -230,7 +230,7 @@ certificacoesEstudos/
     │   ├── layout/            # MainLayout, Sidebar, Header
     │   ├── dashboard/         # Mentoria, gráficos de retenção e heatmap de atividade
     │   ├── flashcard/         # Cartão interativo, controles e visualizadores
-    │   └── ui/                # Botões, modais, inputs e feedbacks
+    │   └── ui/                # Botões, modais, inputs, ícones SVG (Icons.tsx) e feedbacks
     ├── hooks/                 # Custom React Hooks
     │   ├── index.ts           # Barrel de hooks de biblioteca, ingestão, config e IA
     │   └── useStudySession.ts # Hook principal de estudo diário e repetição espaçada
@@ -465,3 +465,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-08 | Agente IA | Otimiza políticas RLS com `(select auth.uid())`, cria índices em `study_sessions` (`20261208_rls_initplan_and_indexes.sql`) e atualiza `getDue`/`getNewCards`/`hasReviewed`/`getUpcoming` para filtrar por `state`. |
 | 2026-12-08 | Agente IA | Adiciona code-splitting por rota (`React.lazy` + `Suspense`) em `AppRoutes.tsx` e remove 6 dependências sem uso do `package.json` (`dexie`, `idb`, `pdf-parse`, `@types/pdf-parse`, `cheerio`, `readability`). |
 | 2026-12-08 | Agente IA | P3: adiciona script `npm run test:unit`, corrige avisos do `oxlint` em `AuthContext.tsx` e `Configuracoes.tsx` e sincroniza seções arquiteturais do `AGENTS.md` com Supabase/Cloudflare e Anki SM-2. |
+| 2026-12-09 | Agente IA | Implementa redesign do shell (`Sidebar`, `Header` com breadcrumb, `MainLayout` com rodapé) e da página `Biblioteca` (KPIs em 5 colunas, filtros em pílula, visualização Grade/Lista, modais de edição/exclusão e `src/components/ui/Icons.tsx`). |

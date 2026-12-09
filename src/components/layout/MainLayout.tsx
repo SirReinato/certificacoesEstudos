@@ -17,8 +17,8 @@ const ContentWrapper = styled.div<{ $sidebarCollapsed: boolean }>`
   display: flex;
   flex-direction: column;
   flex: 1;
-  /* Adjust content margin based on sidebar state */
-  margin-left: ${({ $sidebarCollapsed }) => ($sidebarCollapsed ? '72px' : '260px')};
+  min-width: 0;
+  margin-left: ${({ $sidebarCollapsed }) => ($sidebarCollapsed ? '80px' : '288px')};
   transition: margin-left ${({ theme }) => theme.transitions.normal};
 
   @media (max-width: 1024px) {
@@ -37,44 +37,66 @@ const PageContainer = styled.div`
   width: 100%;
   max-width: ${({ theme }) => theme.containers.xl};
   margin: 0 auto;
-  padding: ${({ theme }) => theme.spacing[8]} ${({ theme }) => theme.spacing[4]};
+  padding: ${({ theme }) => theme.spacing[7]} ${({ theme }) => theme.spacing[8]};
+
+  @media (max-width: 640px) {
+    padding: ${({ theme }) => theme.spacing[5]} ${({ theme }) => theme.spacing[4]};
+  }
 `;
 
 const Footer = styled.footer`
-  padding: ${({ theme }) => theme.spacing[6]} ${({ theme }) => theme.spacing[4]};
+  padding: ${({ theme }) => theme.spacing[4]} ${({ theme }) => theme.spacing[8]};
   border-top: 1px solid ${({ theme }) => theme.colors.border.primary};
-  background: ${({ theme }) => theme.colors.background.secondary};
-  text-align: center;
+  background: ${({ theme }) =>
+    theme.name === 'dark' ? 'rgba(9, 13, 22, 0.6)' : theme.colors.background.secondary};
   color: ${({ theme }) => theme.colors.text.tertiary};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
   margin-top: auto;
+
+  @media (max-width: 640px) {
+    padding: ${({ theme }) => theme.spacing[4]};
+  }
+`;
+
+const FooterInnerStl = styled.div`
+  max-width: ${({ theme }) => theme.containers.xl};
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing[2]};
 `;
 
 export function MainLayout() {
-  // We need to sync the sidebar's collapsed state with the layout's margin
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem('sidebar-collapsed');
-    if (saved !== null) setSidebarCollapsed(JSON.parse(saved));
-    
-    // Listen for storage changes to sync across components if needed
+    try {
+      const saved = localStorage.getItem('sidebar-collapsed');
+      if (saved !== null) setSidebarCollapsed(JSON.parse(saved));
+    } catch {
+      // ignore storage errors
+    }
+
     const handleStorageChange = () => {
-      const current = localStorage.getItem('sidebar-collapsed');
-      if (current !== null) setSidebarCollapsed(JSON.parse(current));
+      try {
+        const current = localStorage.getItem('sidebar-collapsed');
+        if (current !== null) setSidebarCollapsed(JSON.parse(current));
+      } catch {
+        // ignore storage errors
+      }
     };
 
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
-  // Since Sidebar manages its own state in localStorage, we can use a custom event 
-  // or just a simple interval/polling for this demo, but a better way is a Context.
-  // For now, let's use a simple state sync via a custom event.
   useEffect(() => {
-    const syncSidebar = (e: any) => {
-      if (e.detail.collapsed !== undefined) {
-        setSidebarCollapsed(e.detail.collapsed);
+    const syncSidebar = (e: Event) => {
+      const detail = (e as CustomEvent<{ collapsed?: boolean }>).detail;
+      if (detail?.collapsed !== undefined) {
+        setSidebarCollapsed(detail.collapsed);
       }
     };
     window.addEventListener('sidebar-toggle', syncSidebar);
@@ -94,7 +116,10 @@ export function MainLayout() {
           </PageContainer>
         </MainContent>
         <Footer>
-          SafeZone Studies — AI-200 / AI-103 Certification Portal
+          <FooterInnerStl>
+            <span>SafeZone Studies — AI-200 / AI-103 Certification Portal</span>
+            <span>Repetição Espaçada & Gestão de Conhecimento</span>
+          </FooterInnerStl>
         </Footer>
       </ContentWrapper>
     </LayoutWrapper>

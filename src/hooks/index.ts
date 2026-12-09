@@ -386,6 +386,7 @@ export function useLibrary() {
       ]);
       setContents(data);
       setStats(statData);
+      window.dispatchEvent(new CustomEvent('library-count-updated', { detail: { count: data.length } }));
     } catch (err) {
       console.error('Erro ao carregar biblioteca:', err);
     } finally {
@@ -395,6 +396,11 @@ export function useLibrary() {
 
   useEffect(() => {
     loadContents();
+  }, [loadContents]);
+
+  const updateContent = useCallback(async (id: string, changes: Partial<Content>) => {
+    await contentService.update(id, changes);
+    await loadContents();
   }, [loadContents]);
 
   const deleteContent = useCallback(async (id: string) => {
@@ -410,6 +416,7 @@ export function useLibrary() {
     contents,
     loading,
     stats,
+    updateContent,
     deleteContent,
     refresh,
   };

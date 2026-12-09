@@ -1,0 +1,1077 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeZone Studies â€” Biblioteca</title>
+  
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              900: '#0f172a',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom subtle scrollbars and smooth transitions */
+    body {
+      font-family: 'Inter', sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .font-scale-lg {
+      font-size: 108%;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.45);
+    }
+    /* Glass & Card hover micro-interactions */
+    .kpi-card {
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-2px);
+    }
+    .study-card {
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .study-card:hover {
+      transform: translateY(-3px);
+    }
+    /* Flip card utility for Study Modal */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .transform-style-3d {
+      transform-style: preserve-3d;
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200 overflow-x-hidden">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileBackdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-40 hidden lg:hidden transition-opacity"></div>
+
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-white dark:bg-slate-900/95 border-r border-slate-200/80 dark:border-slate-800/80 flex flex-col justify-between transition-all duration-300 -translate-x-full lg:translate-x-0 shrink-0">
+      
+      <!-- Top Brand & Collapse Button -->
+      <div>
+        <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200/70 dark:border-slate-800/70">
+          <a href="#" class="flex items-center gap-3 overflow-hidden">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 via-teal-500 to-indigo-600 p-[1.5px] shadow-md shadow-emerald-500/15 shrink-0">
+              <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+                <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+              </div>
+            </div>
+            <div class="sidebar-label transition-opacity duration-200 whitespace-nowrap">
+              <span class="font-display font-bold text-base tracking-tight text-slate-900 dark:text-white">SafeZone</span>
+              <span class="font-display font-semibold text-base tracking-tight text-indigo-500 dark:text-indigo-400">Studies</span>
+            </div>
+          </a>
+
+          <!-- Desktop Collapse Button -->
+          <button onclick="toggleSidebarCollapse()" title="Recolher menu" class="hidden lg:flex w-8 h-8 rounded-lg items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <i id="collapseIcon" data-lucide="panel-left-close" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Mobile Close Button -->
+          <button onclick="toggleMobileSidebar()" class="lg:hidden w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="p-4 space-y-6">
+          <!-- Section: PRINCIPAL -->
+          <div>
+            <p class="sidebar-label px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              Principal
+            </p>
+            <ul class="space-y-1">
+              <li>
+                <a href="#" onclick="showToast('Navegando para Dashboard...')" class="group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-all">
+                  <i data-lucide="layout-dashboard" class="w-4 h-4 text-slate-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 shrink-0"></i>
+                  <span class="sidebar-label">Dashboard</span>
+                </a>
+              </li>
+              <li>
+                <a href="#" onclick="showToast('Abrindo sessÃ£o de Estudo DiÃ¡rio...')" class="group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-all">
+                  <i data-lucide="target" class="w-4 h-4 text-slate-400 group-hover:text-rose-500 dark:group-hover:text-rose-400 shrink-0"></i>
+                  <span class="sidebar-label flex-1">Estudo DiÃ¡rio</span>
+                  <span class="sidebar-label text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/20">Hoje</span>
+                </a>
+              </li>
+              <li>
+                <a href="#" class="group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30 shadow-sm transition-all">
+                  <i data-lucide="library" class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
+                  <span class="sidebar-label flex-1">Biblioteca</span>
+                  <span id="sidebarCountBadge" class="sidebar-label text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-600 text-white">2</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Section: FERRAMENTAS -->
+          <div>
+            <p class="sidebar-label px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              Ferramentas
+            </p>
+            <ul class="space-y-1">
+              <li>
+                <button onclick="openAddModal()" class="w-full group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-all text-left">
+                  <i data-lucide="plus-circle" class="w-4 h-4 text-slate-400 group-hover:text-emerald-500 dark:group-hover:text-emerald-400 shrink-0"></i>
+                  <span class="sidebar-label">Novo ConteÃºdo</span>
+                </button>
+              </li>
+              <li>
+                <a href="#" onclick="showToast('ConfiguraÃ§Ãµes da conta e trilha AI-200/AI-103')" class="group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-all">
+                  <i data-lucide="settings" class="w-4 h-4 text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white shrink-0"></i>
+                  <span class="sidebar-label">ConfiguraÃ§Ãµes</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+
+      <!-- Bottom Pinned Controls & Profile -->
+      <div class="p-4 border-t border-slate-200/70 dark:border-slate-800/70 space-y-3 bg-slate-50/50 dark:bg-slate-900/50">
+        <!-- Theme Toggle Button -->
+        <button onclick="toggleTheme()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 shadow-sm transition-all">
+          <span class="flex items-center gap-2.5">
+            <i id="sidebarThemeIcon" data-lucide="sun" class="w-4 h-4 text-amber-400 shrink-0"></i>
+            <span id="sidebarThemeText" class="sidebar-label">Modo claro</span>
+          </span>
+          <span class="sidebar-label text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400">Alt+T</span>
+        </button>
+
+        <!-- User Profile Card -->
+        <div class="flex items-center gap-3 p-2.5 rounded-xl bg-white dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+          <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white font-display font-bold text-sm shadow-sm shrink-0">
+            R
+          </div>
+          <div class="sidebar-label min-w-0 flex-1">
+            <p class="text-sm font-semibold text-slate-900 dark:text-white truncate">Renato</p>
+            <p class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 truncate">AI-200 / AI-103</p>
+          </div>
+          <button onclick="showToast('Perfil de Renato â€” Portal de CertificaÃ§Ã£o')" title="OpÃ§Ãµes do perfil" class="sidebar-label text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg">
+            <i data-lucide="chevrons-up-down" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT WRAPPER -->
+    <div class="flex-1 flex flex-col min-w-0">
+      
+      <!-- TOP HEADER BAR -->
+      <header class="sticky top-0 z-30 h-16 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 px-4 sm:px-8 flex items-center justify-between gap-4">
+        
+        <!-- Left: Mobile Hamburger + Breadcrumb -->
+        <div class="flex items-center gap-3">
+          <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          
+          <div class="flex items-center gap-2 text-sm">
+            <span class="hidden sm:inline font-medium text-slate-400 dark:text-slate-500">SafeZone Studies</span>
+            <i data-lucide="chevron-right" class="hidden sm:inline w-4 h-4 text-slate-400 dark:text-slate-600"></i>
+            <span class="font-semibold text-slate-800 dark:text-slate-200">Biblioteca</span>
+          </div>
+        </div>
+
+        <!-- Right: Accessibility A+, Theme Toggle, User Pill -->
+        <div class="flex items-center gap-2.5 sm:gap-3">
+          <!-- Font Size Accessibility Toggle -->
+          <button onclick="toggleFontSize()" id="fontScaleBtn" title="Alternar tamanho da fonte" class="h-9 px-3 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700/80 transition-colors flex items-center gap-1">
+            <span>A+</span>
+          </button>
+
+          <!-- Quick Theme Toggle -->
+          <button onclick="toggleTheme()" title="Alternar tema" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800/90 text-amber-500 dark:text-amber-400 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700/80 transition-colors flex items-center justify-center">
+            <i id="headerThemeIcon" data-lucide="sun" class="w-4 h-4"></i>
+          </button>
+
+          <!-- User Pill -->
+          <div class="flex items-center gap-2.5 pl-1.5 pr-3.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80">
+            <div class="w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shadow-sm">
+              R
+            </div>
+            <span class="text-xs font-semibold text-slate-800 dark:text-slate-100">Renato</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN WORKSPACE -->
+      <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-7 space-y-7">
+        
+        <!-- Page Title & Primary Action -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-3">
+              <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                Biblioteca
+              </h1>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                Trilha Azure AI
+              </span>
+            </div>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Gerencie seus materiais de estudo, flashcards e revisÃµes para certificaÃ§Ã£o.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <button onclick="openAddModal()" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 shadow-lg shadow-indigo-600/25 transition-all cursor-pointer">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Adicionar ConteÃºdo</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI OVERVIEW CARDS (5-Column Responsive Grid) -->
+        <section aria-label="Resumo da Biblioteca" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
+          
+          <!-- KPI 1: CONTEÃšDOS -->
+          <div class="kpi-card p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/90 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">ConteÃºdos</span>
+              <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span id="kpiTotal" class="text-2xl sm:text-3xl font-display font-extrabold text-slate-900 dark:text-white">2</span>
+              <span class="text-xs text-slate-400">itens</span>
+            </div>
+          </div>
+
+          <!-- KPI 2: FLASHCARDS -->
+          <div class="kpi-card p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/90 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Flashcards</span>
+              <div class="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span id="kpiFlashcards" class="text-2xl sm:text-3xl font-display font-extrabold text-emerald-600 dark:text-emerald-400">62</span>
+              <span class="text-xs text-slate-400">cards</span>
+            </div>
+          </div>
+
+          <!-- KPI 3: PDFS -->
+          <div class="kpi-card p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/90 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">PDFs</span>
+              <div class="w-8 h-8 rounded-lg bg-cyan-500/10 flex items-center justify-center text-cyan-500">
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span id="kpiPdfs" class="text-2xl sm:text-3xl font-display font-extrabold text-slate-900 dark:text-cyan-400">0</span>
+              <span class="text-xs text-slate-400">docs</span>
+            </div>
+          </div>
+
+          <!-- KPI 4: LINKS -->
+          <div class="kpi-card p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/90 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Links</span>
+              <div class="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-500 dark:text-indigo-400">
+                <i data-lucide="link-2" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span id="kpiLinks" class="text-2xl sm:text-3xl font-display font-extrabold text-indigo-600 dark:text-indigo-400">1</span>
+              <span class="text-xs text-slate-400">guias</span>
+            </div>
+          </div>
+
+          <!-- KPI 5: TEXTOS -->
+          <div class="kpi-card col-span-2 sm:col-span-1 p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/90 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Textos</span>
+              <div class="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-500">
+                <i data-lucide="align-left" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span id="kpiTextos" class="text-2xl sm:text-3xl font-display font-extrabold text-amber-600 dark:text-amber-400">1</span>
+              <span class="text-xs text-slate-400">notas</span>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- UNIFIED SEARCH, FILTER & VIEW TOOLBAR -->
+        <section aria-label="Filtros e Busca" class="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/90 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5">
+          
+          <!-- Search Input -->
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input 
+              type="text" 
+              id="searchInput"
+              oninput="renderLibrary()"
+              placeholder="Buscar por tÃ­tulo, tags ou certificaÃ§Ã£o (ex: Azure, AI-200)..." 
+              class="w-full pl-10 pr-9 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all"
+            />
+            <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200">
+              <i data-lucide="x-circle" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Filter Pills + Sort + View Mode -->
+          <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
+            
+            <!-- Type Filter Pills -->
+            <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200/70 dark:border-slate-800">
+              <button onclick="setTypeFilter('TODOS')" data-filter="TODOS" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm">
+                Todos
+              </button>
+              <button onclick="setTypeFilter('TEXTO')" data-filter="TEXTO" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                Texto
+              </button>
+              <button onclick="setTypeFilter('LINK')" data-filter="LINK" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                Link
+              </button>
+              <button onclick="setTypeFilter('PDF')" data-filter="PDF" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                PDF
+              </button>
+            </div>
+
+            <!-- Sort Dropdown -->
+            <div class="relative">
+              <select id="sortSelect" onchange="renderLibrary()" class="appearance-none pl-3.5 pr-9 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 cursor-pointer">
+                <option value="recent">Mais recentes</option>
+                <option value="cards_desc">Mais flashcards</option>
+                <option value="mastery_desc">Maior domÃ­nio</option>
+                <option value="az">Ordem Aâ€“Z</option>
+              </select>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+
+            <!-- Grid / List View Switcher -->
+            <div class="hidden sm:inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200/70 dark:border-slate-800">
+              <button onclick="setViewMode('grid')" id="viewGridBtn" title="VisualizaÃ§Ã£o em Grade" class="p-1.5 rounded-lg bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm transition-all">
+                <i data-lucide="layout-grid" class="w-4 h-4"></i>
+              </button>
+              <button onclick="setViewMode('list')" id="viewListBtn" title="VisualizaÃ§Ã£o em Lista" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white transition-all">
+                <i data-lucide="list" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- STUDY CARDS CONTAINER -->
+        <section aria-label="Lista de ConteÃºdos">
+          <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            <!-- Dynamically populated by JavaScript -->
+          </div>
+
+          <!-- Empty Search State -->
+          <div id="emptyState" class="hidden py-16 px-4 text-center rounded-2xl bg-white dark:bg-slate-900/60 border border-dashed border-slate-300 dark:border-slate-800">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="search-x" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Nenhum conteÃºdo encontrado</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
+              NÃ£o encontramos materiais correspondentes aos filtros atuais. Tente limpar a busca ou adicionar um novo conteÃºdo.
+            </p>
+            <button onclick="resetAllFilters()" class="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500 transition-colors">
+              Limpar Filtros
+            </button>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- FOOTER -->
+      <footer class="mt-auto border-t border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-950/60 py-4 px-4 sm:px-8">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <p class="font-medium">SafeZone Studies â€” AI-200 / AI-103 Certification Portal</p>
+          <p class="text-slate-400 dark:text-slate-500">RepetiÃ§Ã£o EspaÃ§ada & GestÃ£o de Conhecimento</p>
+        </div>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- MODAL 1: ADD / EDIT CONTENT -->
+  <div id="contentModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 id="modalTitle" class="text-lg font-bold text-slate-900 dark:text-white">Adicionar Novo ConteÃºdo</h2>
+        <button onclick="closeContentModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      
+      <form id="contentForm" onsubmit="handleSaveContent(event)" class="p-6 space-y-4">
+        <input type="hidden" id="editItemId" />
+        
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">TÃ­tulo do Material</label>
+          <input type="text" id="inputTitle" required placeholder="Ex: Implementar Azure AI Search e Indexadores" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Tipo</label>
+            <select id="inputType" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="TEXTO">TEXTO</option>
+              <option value="LINK">LINK</option>
+              <option value="PDF">PDF</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Qtd. Flashcards</label>
+            <input type="number" id="inputCards" min="1" max="500" value="15" required class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Tag / CertificaÃ§Ã£o</label>
+          <input type="text" id="inputTag" value="AI-200" placeholder="Ex: AI-200, AI-103, Azure Containers" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeContentModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            Cancelar
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/20 transition-all">
+            Salvar ConteÃºdo
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: INTERACTIVE FLASHCARD STUDY PREVIEW -->
+  <div id="studyModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="min-w-0 pr-4">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-500">SessÃ£o de RevisÃ£o RÃ¡pida</span>
+          <h3 id="studyModalTitle" class="text-sm font-bold text-slate-900 dark:text-white truncate">TÃ­tulo do Deck</h3>
+        </div>
+        <button onclick="closeStudyModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- Flashcard Interactive Box -->
+        <div onclick="flipFlashcard()" class="cursor-pointer group min-h-[210px] p-6 rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800/90 dark:to-slate-950 border border-slate-200 dark:border-slate-700/80 flex flex-col items-center justify-center text-center relative transition-all hover:border-indigo-500/50">
+          <span id="flashcardSideBadge" class="absolute top-4 left-4 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+            Pergunta (Clique para virar)
+          </span>
+          <p id="flashcardText" class="text-base sm:text-lg font-semibold text-slate-800 dark:text-slate-100 leading-relaxed mt-3">
+            Quais sÃ£o os principais benefÃ­cios do Azure Container Registry (ACR) para implantaÃ§Ãµes de IA em produÃ§Ã£o?
+          </p>
+          <span class="absolute bottom-3.5 text-xs text-slate-400 flex items-center gap-1.5 group-hover:text-indigo-400 transition-colors">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Clique no card para ver a resposta
+          </span>
+        </div>
+
+        <!-- Rating Buttons -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Avalie sua lembranÃ§a para atualizar o domÃ­nio:</span>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button onclick="markCardReviewed(1)" class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-all">
+              Dominei (+1 revisado)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: DELETE CONFIRMATION -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center">
+      <div class="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="trash-2" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-900 dark:text-white">Excluir conteÃºdo?</h3>
+      <p id="deleteModalDesc" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+        Esta aÃ§Ã£o removerÃ¡ o material e seus flashcards associados da sua biblioteca.
+      </p>
+      <div class="mt-5 flex items-center justify-center gap-3">
+        <button onclick="closeDeleteModal()" class="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+          Cancelar
+        </button>
+        <button id="confirmDeleteBtn" class="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-600/20">
+          Sim, Excluir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold border border-slate-700 shadow-xl">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toastMessage">AÃ§Ã£o concluÃ­da!</span>
+  </div>
+
+  <!-- APPLICATION LOGIC -->
+  <script>
+    // Initial Data matching screenshot exactly
+    let libraryItems = [
+      {
+        id: 1,
+        type: 'TEXTO',
+        tag: 'AI-103 / Azure',
+        title: 'Armazenar e gerenciar contÃªineres no Registro de ContÃªiner do Azure',
+        totalCards: 50,
+        reviewedCards: 0,
+        lastStudied: 'Nunca',
+        createdAt: 2,
+        sampleQuestion: 'Como o Registro de ContÃªiner do Azure (ACR) protege imagens de contÃªiner em soluÃ§Ãµes de IA?',
+        sampleAnswer: 'AtravÃ©s de autenticaÃ§Ã£o integrada com Microsoft Entra ID, RBAC granular, criptografia em repouso e varredura de vulnerabilidades com Microsoft Defender.'
+      },
+      {
+        id: 2,
+        type: 'LINK',
+        tag: 'AI-200',
+        title: 'Guia de estudo para Exame AI-200: Desenvolvendo soluÃ§Ãµes de inteligÃªncia artificial no Azure',
+        totalCards: 12,
+        reviewedCards: 0,
+        lastStudied: 'Nunca',
+        createdAt: 1,
+        sampleQuestion: 'Quais serviÃ§os compÃµem o nÃºcleo do Azure AI Foundry para o exame AI-200?',
+        sampleAnswer: 'Azure OpenAI Service, Azure AI Search (RAG), Azure AI Content Safety, Prompt Flow e avaliaÃ§Ã£o automatizada de modelos.'
+      }
+    ];
+
+    let currentFilter = 'TODOS';
+    let currentView = 'grid';
+    let isSidebarCollapsed = false;
+    let activeStudyItemId = null;
+    let isCardFlipped = false;
+
+    // Initialize Icons & Render
+    document.addEventListener('DOMContentLoaded', () => {
+      renderLibrary();
+      lucide.createIcons();
+    });
+
+    // Update KPI Cards & Sidebar Badge dynamically
+    function updateKPIs() {
+      const total = libraryItems.length;
+      const flashcards = libraryItems.reduce((acc, item) => acc + item.totalCards, 0);
+      const pdfs = libraryItems.filter(i => i.type === 'PDF').length;
+      const links = libraryItems.filter(i => i.type === 'LINK').length;
+      const textos = libraryItems.filter(i => i.type === 'TEXTO').length;
+
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiFlashcards').textContent = flashcards;
+      document.getElementById('kpiPdfs').textContent = pdfs;
+      document.getElementById('kpiLinks').textContent = links;
+      document.getElementById('kpiTextos').textContent = textos;
+      document.getElementById('sidebarCountBadge').textContent = total;
+    }
+
+    // Badge Styling Helper
+    function getTypeBadgeHTML(type) {
+      if (type === 'TEXTO') {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+                  <i data-lucide="align-left" class="w-3 h-3"></i> TEXTO
+                </span>`;
+      }
+      if (type === 'LINK') {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide uppercase bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                  <i data-lucide="link-2" class="w-3 h-3"></i> LINK
+                </span>`;
+      }
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide uppercase bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/25">
+                <i data-lucide="file-text" class="w-3 h-3"></i> PDF
+              </span>`;
+    }
+
+    // Render Library Cards
+    function renderLibrary() {
+      updateKPIs();
+      const query = document.getElementById('searchInput').value.toLowerCase().trim();
+      const sortBy = document.getElementById('sortSelect').value;
+      const clearBtn = document.getElementById('clearSearchBtn');
+      
+      clearBtn.classList.toggle('hidden', query.length === 0);
+
+      // Filter
+      let filtered = libraryItems.filter(item => {
+        const matchesType = currentFilter === 'TODOS' || item.type === currentFilter;
+        const matchesQuery = item.title.toLowerCase().includes(query) || item.tag.toLowerCase().includes(query);
+        return matchesType && matchesQuery;
+      });
+
+      // Sort
+      filtered.sort((a, b) => {
+        if (sortBy === 'cards_desc') return b.totalCards - a.totalCards;
+        if (sortBy === 'mastery_desc') {
+          const mA = a.totalCards ? (a.reviewedCards / a.totalCards) : 0;
+          const mB = b.totalCards ? (b.reviewedCards / b.totalCards) : 0;
+          return mB - mA;
+        }
+        if (sortBy === 'az') return a.title.localeCompare(b.title);
+        return b.createdAt - a.createdAt; // recent
+      });
+
+      const container = document.getElementById('cardsGrid');
+      const emptyState = document.getElementById('emptyState');
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      // Adjust Grid vs List layout classes
+      if (currentView === 'list') {
+        container.className = 'flex flex-col gap-3.5';
+      } else {
+        container.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5';
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const masteryPct = item.totalCards > 0 ? Math.round((item.reviewedCards / item.totalCards) * 100) : 0;
+        const pendingCards = Math.max(0, item.totalCards - item.reviewedCards);
+
+        if (currentView === 'list') {
+          return `
+            <article class="study-card p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 hover:border-indigo-500/40 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div class="space-y-2 flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  ${getTypeBadgeHTML(item.type)}
+                  <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    ${item.tag}
+                  </span>
+                </div>
+                <h3 class="text-base font-bold text-slate-900 dark:text-white leading-snug">
+                  ${item.title}
+                </h3>
+                <div class="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                  <span class="inline-flex items-center gap-1.5"><i data-lucide="layers" class="w-3.5 h-3.5 text-rose-400"></i> ${item.totalCards} cards</span>
+                  <span class="inline-flex items-center gap-1.5"><i data-lucide="check-square" class="w-3.5 h-3.5 text-emerald-400"></i> ${item.reviewedCards} revisados</span>
+                  <span class="inline-flex items-center gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i> ${item.lastStudied}</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 lg:w-auto">
+                <div class="w-full sm:w-44">
+                  <div class="flex justify-between text-[11px] font-medium mb-1">
+                    <span class="text-slate-500 dark:text-slate-400">DomÃ­nio: <strong class="text-slate-800 dark:text-slate-200">${masteryPct}%</strong></span>
+                    <span class="text-slate-400">${pendingCards} pendentes</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 rounded-full transition-all duration-500" style="width: ${masteryPct}%"></div>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <button onclick="openStudyModal(${item.id})" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition-all flex items-center gap-1.5">
+                    <i data-lucide="play" class="w-3.5 h-3.5"></i> Estudar
+                  </button>
+                  <button onclick="openEditModal(${item.id})" title="Editar" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button onclick="promptDelete(${item.id})" title="Excluir" class="p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            </article>
+          `;
+        }
+
+        // Default Grid Card
+        return `
+          <article class="study-card rounded-2xl bg-white dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 hover:border-indigo-500/40 shadow-sm flex flex-col justify-between overflow-hidden">
+            <div class="p-5 sm:p-6 space-y-4">
+              <!-- Top Badges -->
+              <div class="flex items-center justify-between gap-2">
+                ${getTypeBadgeHTML(item.type)}
+                <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
+                  ${item.tag}
+                </span>
+              </div>
+
+              <!-- Title -->
+              <h3 class="text-base sm:text-[17px] font-bold text-slate-900 dark:text-white leading-snug line-clamp-2 min-h-[46px]">
+                ${item.title}
+              </h3>
+
+              <!-- Metadata Row -->
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400 pt-1">
+                <span class="inline-flex items-center gap-1.5 font-medium">
+                  <i data-lucide="layers" class="w-3.5 h-3.5 text-rose-500 dark:text-rose-400"></i>
+                  ${item.totalCards} cards
+                </span>
+                <span class="inline-flex items-center gap-1.5 font-medium">
+                  <i data-lucide="check-square" class="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400"></i>
+                  ${item.reviewedCards} revisados
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i>
+                  ${item.lastStudied}
+                </span>
+              </div>
+
+              <!-- Progress Section -->
+              <div class="pt-2 space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-500 dark:text-slate-400">DomÃ­nio: <strong class="text-slate-800 dark:text-slate-200">${masteryPct}%</strong></span>
+                  <span class="font-medium text-slate-400 dark:text-slate-500">${pendingCards} pendentes</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400 rounded-full transition-all duration-500" style="width: ${masteryPct}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Footer -->
+            <div class="px-5 py-3.5 bg-slate-50/70 dark:bg-slate-950/50 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2">
+              <button onclick="openStudyModal(${item.id})" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-600/20 transition-all cursor-pointer">
+                <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+                <span>Estudar</span>
+              </button>
+
+              <button onclick="openEditModal(${item.id})" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                Editar
+              </button>
+
+              <button onclick="promptDelete(${item.id})" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Excluir</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // Filter Pill Selection
+    function setTypeFilter(type) {
+      currentFilter = type;
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        if (btn.dataset.filter === type) {
+          btn.className = 'filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm';
+        } else {
+          btn.className = 'filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        }
+      });
+      renderLibrary();
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderLibrary();
+    }
+
+    function resetAllFilters() {
+      document.getElementById('searchInput').value = '';
+      setTypeFilter('TODOS');
+    }
+
+    // View Mode Toggle
+    function setViewMode(mode) {
+      currentView = mode;
+      const gridBtn = document.getElementById('viewGridBtn');
+      const listBtn = document.getElementById('viewListBtn');
+      if (mode === 'grid') {
+        gridBtn.className = 'p-1.5 rounded-lg bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm transition-all';
+        listBtn.className = 'p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white transition-all';
+      } else {
+        listBtn.className = 'p-1.5 rounded-lg bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm transition-all';
+        gridBtn.className = 'p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white transition-all';
+      }
+      renderLibrary();
+    }
+
+    // Theme Toggle
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      
+      const headerIcon = document.getElementById('headerThemeIcon');
+      const sidebarIcon = document.getElementById('sidebarThemeIcon');
+      const sidebarText = document.getElementById('sidebarThemeText');
+
+      if (isDark) {
+        headerIcon.setAttribute('data-lucide', 'sun');
+        sidebarIcon.setAttribute('data-lucide', 'sun');
+        sidebarText.textContent = 'Modo claro';
+      } else {
+        headerIcon.setAttribute('data-lucide', 'moon');
+        sidebarIcon.setAttribute('data-lucide', 'moon');
+        sidebarText.textContent = 'Modo escuro';
+      }
+      lucide.createIcons();
+    }
+
+    // Font Size Accessibility Toggle
+    function toggleFontSize() {
+      document.documentElement.classList.toggle('font-scale-lg');
+      const isLg = document.documentElement.classList.contains('font-scale-lg');
+      showToast(isLg ? 'Tamanho da fonte aumentado (A+)' : 'Tamanho da fonte padrÃ£o');
+    }
+
+    // Sidebar Collapsible Controls
+    function toggleSidebarCollapse() {
+      const sidebar = document.getElementById('sidebar');
+      const icon = document.getElementById('collapseIcon');
+      isSidebarCollapsed = !isSidebarCollapsed;
+
+      if (isSidebarCollapsed) {
+        sidebar.classList.remove('w-72');
+        sidebar.classList.add('w-20');
+        document.querySelectorAll('.sidebar-label').forEach(el => el.classList.add('hidden'));
+        icon.setAttribute('data-lucide', 'panel-left-open');
+      } else {
+        sidebar.classList.remove('w-20');
+        sidebar.classList.add('w-72');
+        document.querySelectorAll('.sidebar-label').forEach(el => el.classList.remove('hidden'));
+        icon.setAttribute('data-lucide', 'panel-left-close');
+      }
+      lucide.createIcons();
+    }
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('mobileBackdrop');
+      const isOpen = !sidebar.classList.contains('-translate-x-full');
+
+      if (isOpen) {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      } else {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      }
+    }
+
+    // Add / Edit Modal Logic
+    function openAddModal() {
+      document.getElementById('modalTitle').textContent = 'Adicionar Novo ConteÃºdo';
+      document.getElementById('editItemId').value = '';
+      document.getElementById('inputTitle').value = '';
+      document.getElementById('inputType').value = 'TEXTO';
+      document.getElementById('inputCards').value = 15;
+      document.getElementById('inputTag').value = 'AI-200';
+      
+      const modal = document.getElementById('contentModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openEditModal(id) {
+      const item = libraryItems.find(i => i.id === id);
+      if (!item) return;
+
+      document.getElementById('modalTitle').textContent = 'Editar ConteÃºdo';
+      document.getElementById('editItemId').value = item.id;
+      document.getElementById('inputTitle').value = item.title;
+      document.getElementById('inputType').value = item.type;
+      document.getElementById('inputCards').value = item.totalCards;
+      document.getElementById('inputTag').value = item.tag;
+
+      const modal = document.getElementById('contentModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeContentModal() {
+      const modal = document.getElementById('contentModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleSaveContent(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editItemId').value;
+      const title = document.getElementById('inputTitle').value.trim();
+      const type = document.getElementById('inputType').value;
+      const totalCards = parseInt(document.getElementById('inputCards').value, 10) || 10;
+      const tag = document.getElementById('inputTag').value.trim() || 'AI-200';
+
+      if (editId) {
+        const idx = libraryItems.findIndex(i => i.id === Number(editId));
+        if (idx !== -1) {
+          libraryItems[idx] = { ...libraryItems[idx], title, type, totalCards, tag };
+          showToast('ConteÃºdo atualizado com sucesso!');
+        }
+      } else {
+        libraryItems.unshift({
+          id: Date.now(),
+          type,
+          tag,
+          title,
+          totalCards,
+          reviewedCards: 0,
+          lastStudied: 'Nunca',
+          createdAt: Date.now(),
+          sampleQuestion: `Conceito-chave sobre: ${title}?`,
+          sampleAnswer: 'Arquitetura recomendada pela Microsoft Learn para seguranÃ§a, escalabilidade e governanÃ§a em Azure AI.'
+        });
+        showToast('Novo material adicionado Ã  Biblioteca!');
+      }
+
+      closeContentModal();
+      renderLibrary();
+    }
+
+    // Study Modal Logic
+    function openStudyModal(id) {
+      const item = libraryItems.find(i => i.id === id);
+      if (!item) return;
+      activeStudyItemId = id;
+      isCardFlipped = false;
+
+      document.getElementById('studyModalTitle').textContent = item.title;
+      document.getElementById('flashcardSideBadge').textContent = 'Pergunta (Clique para virar)';
+      document.getElementById('flashcardText').textContent = item.sampleQuestion;
+
+      const modal = document.getElementById('studyModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function flipFlashcard() {
+      const item = libraryItems.find(i => i.id === activeStudyItemId);
+      if (!item) return;
+      isCardFlipped = !isCardFlipped;
+
+      const badge = document.getElementById('flashcardSideBadge');
+      const text = document.getElementById('flashcardText');
+
+      if (isCardFlipped) {
+        badge.textContent = 'Resposta';
+        badge.className = 'absolute top-4 left-4 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/25';
+        text.textContent = item.sampleAnswer;
+      } else {
+        badge.textContent = 'Pergunta (Clique para virar)';
+        badge.className = 'absolute top-4 left-4 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-500 border border-indigo-500/20';
+        text.textContent = item.sampleQuestion;
+      }
+    }
+
+    function markCardReviewed(count) {
+      const item = libraryItems.find(i => i.id === activeStudyItemId);
+      if (item) {
+        item.reviewedCards = Math.min(item.totalCards, item.reviewedCards + count);
+        item.lastStudied = 'Agora mesmo';
+        renderLibrary();
+        showToast(`Progresso salvo! (${item.reviewedCards}/${item.totalCards} cards revisados)`);
+      }
+      closeStudyModal();
+    }
+
+    function closeStudyModal() {
+      const modal = document.getElementById('studyModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Delete Modal Logic
+    function promptDelete(id) {
+      const item = libraryItems.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById('deleteModalDesc').textContent = `VocÃª estÃ¡ prestes a excluir "${item.title}".`;
+      
+      const modal = document.getElementById('deleteModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      document.getElementById('confirmDeleteBtn').onclick = () => {
+        libraryItems = libraryItems.filter(i => i.id !== id);
+        closeDeleteModal();
+        renderLibrary();
+        showToast('ConteÃºdo removido da biblioteca.');
+      };
+    }
+
+    function closeDeleteModal() {
+      const modal = document.getElementById('deleteModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Toast Helper
+    let toastTimeout;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3000);
+    }
+
+    // Keyboard shortcut Alt+T for Theme
+    document.addEventListener('keydown', (e) => {
+      if (e.altKey && e.key.toLowerCase() === 't') {
+        toggleTheme();
+      }
+    });
+  </script>
+</body>
+</html>
