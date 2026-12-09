@@ -165,6 +165,8 @@ export function useContentProcessor() {
           explanation: fc.explanation,
           tags: fc.tags,
           kind: 'question' as const,
+          state: 'new' as const,
+          stepIndex: 0,
           easeFactor: 2.5,
           interval: 0,
           repetitions: 0,

@@ -50,7 +50,7 @@ export function getStudyTrail(exam: ExamCode, contents: Content[], cards: Flashc
     const materialIds = new Set(materials.map(content => content.id));
     const questions = cards.filter(card => materialIds.has(card.contentId) || matchesTopic(card.tags, topic.aliases));
     const weak = questions.filter(card => card.lapses > 0 && card.repetitions < 2);
-    const confirmed = questions.filter(card => card.lastReviewed && card.repetitions >= 2 && !card.reviewStage);
+    const confirmed = questions.filter(card => card.lastReviewed && card.repetitions >= 2 && card.state === 'review');
     return { ...topic, url: learn + topic.path, materials, questions, weak, confirmed };
   });
   const difficulty = topics.filter(topic => topic.weak.length >= 2)

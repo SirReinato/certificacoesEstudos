@@ -183,7 +183,7 @@ test('erro retorna no mesmo dia e acerto inicial consolida após dez minutos', a
   await expect(page.getByRole('heading', { name: 'Segunda' })).toBeVisible();
   await gradeGood(page);
   await expect(page.getByRole('heading', { name: /aguardando/i })).toBeVisible();
-  expect(updates[0]).toMatchObject({ interval: 0, lapses: 1 });
+  expect(updates[0]).toMatchObject({ state: 'learning', step_index: 0, interval: 0, lapses: 0 });
   await page.clock.fastForward(61_000);
   await expect(page.getByRole('heading', { name: 'Primeira' })).toBeVisible();
   await gradeGood(page);
@@ -191,12 +191,12 @@ test('erro retorna no mesmo dia e acerto inicial consolida após dez minutos', a
   await page.clock.fastForward(10 * 60_000);
   await expect(page.getByRole('heading', { name: 'Segunda' })).toBeVisible();
   await gradeGood(page);
-  await expect.poll(() => updates[3]).toMatchObject({ interval: 1 });
+  await expect.poll(() => updates[3]).toMatchObject({ state: 'review', step_index: 0, interval: 1 });
 });
 
 test('cartão em reaprendizado continua agendado após recarregar', async ({ page }) => {
   const { updates } = await mockStudy(page, [
-    card('1', 'Questão de virar', { format: 'flip', last_reviewed: yesterday, repetitions: 2, interval: 6 }),
+    card('1', 'Questão de virar', { format: 'flip', state: 'review', last_reviewed: yesterday, repetitions: 2, interval: 6, ease_factor: 2.5 }),
   ]);
   await startTopic(page);
   await page.getByRole('button', { name: 'Virar card' }).focus();
@@ -204,12 +204,49 @@ test('cartão em reaprendizado continua agendado após recarregar', async ({ pag
   await expect(page.getByRole('button', { name: /novamente/i })).toContainText('10 min');
   await page.keyboard.press('1');
   await expect(page.getByRole('heading', { name: /aguardando/i })).toBeVisible();
-  expect(updates[0]).toMatchObject({ next_review: '2026-11-26T15:10:00.000Z', interval: 6 });
+  expect(updates[0]).toMatchObject({
+    state: 'relearning',
+    step_index: 0,
+    next_review: '2026-11-26T15:10:00.000Z',
+    interval: 1,
+    ease_factor: 2.3,
+    lapses: 1,
+  });
   await startTopic(page);
   await expect(page.getByRole('heading', { name: 'Revisões em dia' })).toBeVisible();
   await page.clock.setFixedTime(new Date('2026-11-26T15:10:00.000Z'));
   await page.getByRole('button', { name: 'Verificar fila' }).click();
   await expect(page.getByText('Questão de virar', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Virar card' }).click();
+  await page.getByRole('button', { name: /bom/i }).click();
+  await expect.poll(() => updates[1]).toMatchObject({ state: 'review', interval: 1, ease_factor: 2.3 });
+});
+
+test('exibe passos Anki (6 min / 4 dias), gradua Easy e alterna escala de fonte', async ({ page }) => {
+  const { updates } = await mockStudy(page, [
+    card('1', 'Card novo flip', { format: 'flip' }),
+  ]);
+  await startTopic(page);
+
+  const fontButton = page.getByRole('button', { name: /tamanho.*fonte/i });
+  await expect(fontButton).toBeVisible();
+  await fontButton.click();
+  await expect(fontButton).toContainText('113%');
+  await expect(page.locator('html')).toHaveCSS('font-size', '18px');
+  await fontButton.click();
+  await expect(fontButton).toContainText('125%');
+  await expect(page.locator('html')).toHaveCSS('font-size', '20px');
+  await fontButton.click();
+  await expect(page.locator('html')).toHaveCSS('font-size', '16px');
+
+  await page.getByRole('button', { name: 'Virar card' }).click();
+  await expect(page.getByRole('button', { name: /novamente/i })).toContainText('1 min');
+  await expect(page.getByRole('button', { name: /difícil/i })).toContainText('6 min');
+  await expect(page.getByRole('button', { name: /bom/i })).toContainText('10 min');
+  await expect(page.getByRole('button', { name: /fácil/i })).toContainText('4 dias');
+
+  await page.getByRole('button', { name: /fácil/i }).click();
+  await expect.poll(() => updates[0]).toMatchObject({ state: 'review', step_index: 0, interval: 4 });
 });
 
 test('encerra sessão parcial, exibe atividade e retoma a questão sem nota', async ({ page }) => {

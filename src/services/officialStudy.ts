@@ -80,7 +80,7 @@ export async function saveOfficialStudy(draft: Awaited<ReturnType<typeof prepare
   const now = new Date().toISOString();
   try {
     await flashcardService.createMany(cards.map(card => ({
-      ...card, contentId, easeFactor: 2.5, interval: 0, repetitions: 0, lapses: 0, nextReview: now,
+      ...card, contentId, state: 'new' as const, stepIndex: 0, easeFactor: 2.5, interval: 0, repetitions: 0, lapses: 0, nextReview: now,
     })));
   } catch (error) {
     if (!match) await contentService.delete(contentId).catch(() => undefined);

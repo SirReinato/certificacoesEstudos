@@ -41,6 +41,39 @@ const HeaderActions = styled.div`
   gap: ${({ theme }) => theme.spacing[3]};
 `;
 
+const FontSizeToggleStl = styled.button<{ $active: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${({ theme }) => theme.spacing[1]};
+  height: 40px;
+  min-width: 40px;
+  padding: 0 ${({ theme }) => theme.spacing[2]};
+  border-radius: ${({ theme }) => theme.radii.full};
+  background: ${({ theme, $active }) =>
+    $active ? theme.colors.brand.light : theme.colors.background.tertiary};
+  color: ${({ theme, $active }) =>
+    $active ? theme.colors.brand.primary : theme.colors.text.primary};
+  border: 1px solid
+    ${({ theme, $active }) =>
+      $active ? theme.colors.brand.primary : theme.colors.border.primary};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: ${({ theme }) => theme.fontWeights.bold};
+  cursor: pointer;
+  transition: all ${({ theme }) => theme.transitions.fast};
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.background.secondary};
+    border-color: ${({ theme }) => theme.colors.border.secondary};
+    transform: scale(1.05);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.brand.light};
+  }
+`;
+
 const ThemeToggle = styled.button`
   display: inline-flex;
   align-items: center;
@@ -186,8 +219,15 @@ const SidebarToggle = styled.button`
 `;
 
 export function Header() {
-  const { themeName, toggleTheme } = useThemeControl();
+  const { themeName, toggleTheme, fontSizePx, cycleFontSize } = useThemeControl();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const fontScalePercent = Math.round((fontSizePx / 16) * 100);
+  const fontButtonTitle =
+    fontSizePx === 16
+      ? 'Aumentar tamanho da fonte (atual: padrão 100%)'
+      : fontSizePx === 18
+        ? 'Aumentar tamanho da fonte (atual: grande 113%)'
+        : 'Restaurar tamanho padrão da fonte (atual: extra grande 125%)';
 
   return (
     <HeaderWrapper>
@@ -197,6 +237,17 @@ export function Header() {
         </Logo>
 
         <HeaderActions>
+          <FontSizeToggleStl
+            type="button"
+            $active={fontSizePx > 16}
+            onClick={cycleFontSize}
+            aria-label={fontButtonTitle}
+            title={fontButtonTitle}
+          >
+            <span>A+</span>
+            {fontSizePx > 16 && <span>{fontScalePercent}%</span>}
+          </FontSizeToggleStl>
+
           <ThemeToggle
             onClick={toggleTheme}
             aria-label={themeName === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'}
