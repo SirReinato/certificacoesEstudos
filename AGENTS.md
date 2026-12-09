@@ -502,3 +502,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-08 | Agente IA | Fase 2 Anki SM-2: reescreve `src/utils/sm2.ts` com constantes padrão Anki, máquina de estados (`new`, `learning`, `review`, `relearning`), `applyFuzz`, `previewReview` e suíte unitária em `tests/unit/sm2.test.ts`. |
 | 2026-12-08 | Agente IA | Fase 3 Anki SM-2: integra `state` e `previewReview` em `useStudySession`, `EstudoDiario`, `studyTrail` e `flashcardService.getStats`, priorizando cartões intra-dia vencidos. |
 | 2026-12-08 | Agente IA | Fase 4 Anki SM-2: atualiza e amplia testes E2E em `tests/e2e/study-session.spec.ts` cobrindo passos `learning`/`relearning`, lapse em `review`, `Easy` direto e alternância de fonte (`A+`). |
+| 2026-12-08 | Agente IA | Alinha `DEFAULT_EXAMS` (`AI-200` e `AI-103`) em `src/storage/index.ts` às trilhas oficiais vigentes de `studyTrail.ts`, removendo referências legadas (LUIS / Cognitive Search). |
