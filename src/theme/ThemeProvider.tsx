@@ -15,11 +15,16 @@ import {
 import { ThemeProvider as StyledThemeProvider } from 'styled-components';
 import { lightTheme, darkTheme, type ThemeName, type AppTheme } from './themes';
 
+export const FONT_SCALES = [16, 18, 20] as const;
+export type FontScale = (typeof FONT_SCALES)[number];
+
 interface ThemeContextValue {
   theme: AppTheme;
   themeName: ThemeName;
   toggleTheme: () => void;
   setTheme: (name: ThemeName) => void;
+  fontSizePx: FontScale;
+  cycleFontSize: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
@@ -28,6 +33,7 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 // LOCALSTORAGE KEY
 // ============================================
 const THEME_STORAGE_KEY = 'app-theme-preference';
+const FONT_SCALE_STORAGE_KEY = 'app-font-scale';
 
 // ============================================
 // HOOK PARA DETECTAR PREFERÊNCIA DO SISTEMA
@@ -87,8 +93,34 @@ export function ThemeProvider({
     return defaultTheme;
   });
 
+  // Inicializar escala de fonte do localStorage
+  const [fontSizePx, setFontSizePx] = useState<FontScale>(() => {
+    if (typeof window === 'undefined') return 16;
+    try {
+      const stored = Number(localStorage.getItem(FONT_SCALE_STORAGE_KEY));
+      if (stored === 16 || stored === 18 || stored === 20) return stored;
+    } catch {
+      // localStorage não disponível
+    }
+    return 16;
+  });
+
   // Resolver theme object
   const theme = useMemo(() => (themeName === 'dark' ? darkTheme : lightTheme), [themeName]);
+
+  // Alternar escala de fonte (16px -> 18px -> 20px -> 16px)
+  const cycleFontSize = useCallback(() => {
+    setFontSizePx((prev) => {
+      const idx = FONT_SCALES.indexOf(prev);
+      const next = FONT_SCALES[(idx + 1) % FONT_SCALES.length];
+      try {
+        localStorage.setItem(FONT_SCALE_STORAGE_KEY, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
 
   // Persistir no localStorage
   const setTheme = useCallback((name: ThemeName) => {
@@ -127,14 +159,23 @@ export function ThemeProvider({
     root.setAttribute('data-theme', themeName);
   }, [themeName]);
 
+  // Aplicar escala base de fonte no <html> (escala todos os tokens rem)
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = `${fontSizePx}px`;
+    root.setAttribute('data-font-scale', String(fontSizePx));
+  }, [fontSizePx]);
+
   const contextValue = useMemo<ThemeContextValue>(
     () => ({
       theme,
       themeName,
       toggleTheme,
       setTheme,
+      fontSizePx,
+      cycleFontSize,
     }),
-    [theme, themeName, toggleTheme, setTheme]
+    [theme, themeName, toggleTheme, setTheme, fontSizePx, cycleFontSize]
   );
 
   return (
