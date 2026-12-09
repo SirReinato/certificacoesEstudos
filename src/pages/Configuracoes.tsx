@@ -497,7 +497,7 @@ export function Configuracoes() {
       a.click();
       URL.revokeObjectURL(url);
       showToast('Backup exportado com sucesso!', 'success');
-    } catch (err) {
+    } catch {
       showToast('Erro ao exportar backup', 'error');
     }
   }, [showToast]);
@@ -511,7 +511,7 @@ export function Configuracoes() {
       await importAllData(text);
       showToast('Backup importado! Recarregue a página.', 'success');
       setTimeout(() => window.location.reload(), 1500);
-    } catch (err) {
+    } catch {
       showToast('Erro ao importar backup (formato inválido?)', 'error');
     }
     e.target.value = '';
@@ -533,7 +533,7 @@ export function Configuracoes() {
       await import('../storage').then(m => m.initDB());
       showToast('Todos os dados foram apagados', 'success');
       setTimeout(() => window.location.reload(), 1000);
-    } catch (err) {
+    } catch {
       showToast('Erro ao apagar dados', 'error');
     }
   }, [showToast]);

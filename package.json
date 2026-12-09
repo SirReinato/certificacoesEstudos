@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "test:unit": "node --test tests/unit/*.test.ts",
     "test:e2e": "playwright test",
     "db:migrate-sqlite": "node scripts/migrate-sqlite-to-supabase.mjs",
     "graph:generate": "madge --extensions ts,tsx src/",
