@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { contentService, flashcardService, sessionService } from '../storage';
+import { contentService, flashcardService, sessionService, settingsService } from '../storage';
 import { scheduleReview, type CardRating } from '../utils/sm2';
 import type { Flashcard } from '../types';
 
@@ -18,6 +18,9 @@ export function useStudySession() {
     currentIndex: number;
     correctCount: number;
     againCount: number;
+    hardCount: number;
+    goodCount: number;
+    easyCount: number;
     startTime: number | null;
   }>({
     id: null,
@@ -27,6 +30,9 @@ export function useStudySession() {
     currentIndex: 0,
     correctCount: 0,
     againCount: 0,
+    hardCount: 0,
+    goodCount: 0,
+    easyCount: 0,
     startTime: null,
   });
 
@@ -35,11 +41,13 @@ export function useStudySession() {
   const grading = useRef(false);
   const [historyPending, setHistoryPending] = useState(false);
 
-  const startSession = useCallback(async (limit = 40, contentId?: string, practice = false): Promise<StartResult> => {
+  const startSession = useCallback(async (limit = 40, contentId?: string, practice = false, newCardsLimit?: number): Promise<StartResult> => {
     const now = new Date().toISOString();
+    const configuredNewLimit = newCardsLimit ?? (await settingsService.get().catch(() => undefined))?.dailyGoal?.newCardsLimit ?? 20;
+    const effectiveNewLimit = Math.max(0, Math.min(limit, configuredNewLimit));
     const [dueCards, newCards] = await Promise.all([
       flashcardService.getDue(limit, contentId, now),
-      flashcardService.getNewCards(contentId, limit),
+      effectiveNewLimit > 0 ? flashcardService.getNewCards(contentId, effectiveNewLimit) : Promise.resolve([]),
     ]);
     const byId = new Map<string, Flashcard>();
     const isIntraDay = (card: Flashcard) => card.state === 'learning' || card.state === 'relearning';
@@ -72,6 +80,9 @@ export function useStudySession() {
       currentIndex: 0,
       correctCount: 0,
       againCount: 0,
+      hardCount: 0,
+      goodCount: 0,
+      easyCount: 0,
       startTime: Date.now(),
     });
     setIsAnswerVisible(false);
@@ -97,6 +108,9 @@ export function useStudySession() {
 
       const correctCount = session.correctCount + (rating !== 'again' ? 1 : 0);
       const againCount = session.againCount + (rating === 'again' ? 1 : 0);
+      const hardCount = session.hardCount + (rating === 'hard' ? 1 : 0);
+      const goodCount = session.goodCount + (rating === 'good' ? 1 : 0);
+      const easyCount = session.easyCount + (rating === 'easy' ? 1 : 0);
       let sessionId = session.id;
       if (!session.practice) {
         const startedAt = new Date(session.startTime ?? Date.now()).toISOString();
@@ -107,13 +121,18 @@ export function useStudySession() {
             sessionId = await sessionService.create({
               date: startedAt.split('T')[0], startedAt, startTime: startedAt,
               contentId: session.contentId, contentIds: session.contentId ? [session.contentId] : [],
-              cardsReviewed, cardsCorrect: correctCount, cardsAgain: againCount, timeSpent,
+              cardsReviewed, cardsCorrect: correctCount, cardsAgain: againCount,
+              cardsHard: hardCount, cardsGood: goodCount, cardsEasy: easyCount,
+              timeSpent,
               accuracy: correctCount / cardsReviewed,
             });
           } else await sessionService.update(sessionId, {
             cardsReviewed,
             cardsCorrect: correctCount,
             cardsAgain: againCount,
+            cardsHard: hardCount,
+            cardsGood: goodCount,
+            cardsEasy: easyCount,
             accuracy: correctCount / cardsReviewed,
             timeSpent,
           });
@@ -133,6 +152,9 @@ export function useStudySession() {
         currentIndex: previous.currentIndex + 1,
         correctCount,
         againCount,
+        hardCount,
+        goodCount,
+        easyCount,
       }));
       setIsAnswerVisible(false);
       return true;
@@ -152,6 +174,9 @@ export function useStudySession() {
       cardsReviewed: session.currentIndex,
       cardsCorrect: session.correctCount,
       cardsAgain: session.againCount,
+      cardsHard: session.hardCount,
+      cardsGood: session.goodCount,
+      cardsEasy: session.easyCount,
       accuracy: session.correctCount / session.currentIndex,
     };
     if (session.id) {

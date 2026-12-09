@@ -504,3 +504,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-08 | Agente IA | Fase 4 Anki SM-2: atualiza e amplia testes E2E em `tests/e2e/study-session.spec.ts` cobrindo passos `learning`/`relearning`, lapse em `review`, `Easy` direto e alternância de fonte (`A+`). |
 | 2026-12-08 | Agente IA | Alinha `DEFAULT_EXAMS` (`AI-200` e `AI-103`) em `src/storage/index.ts` às trilhas oficiais vigentes de `studyTrail.ts`, removendo referências legadas (LUIS / Cognitive Search). |
 | 2026-12-08 | Agente IA | Mapeia `last_studied` em `contents` e adiciona `contentService.refreshProgress` acionado nas revisões para atualizar `reviewedCount`, `mastery` e `lastStudied` na Biblioteca. |
+| 2026-12-08 | Agente IA | Respeita `dailyGoal.newCardsLimit` em `useStudySession`, grava métricas granulares (`cardsHard`, `cardsGood`, `cardsEasy`) e corrige `getStreak()` para usar o calendário local. |
