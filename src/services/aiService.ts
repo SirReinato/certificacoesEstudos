@@ -10,6 +10,11 @@ import type {
   AIGeneratedFlashcards,
   ExamSkill,
   AIConfig,
+  StudyTrackId,
+  CefrLevel,
+  ItalianParagraph,
+  VocabularyItem,
+  FlashcardLanguageMeta,
 } from '../types';
 
 import { supabase } from './supabaseClient';
@@ -86,7 +91,65 @@ ESTRUTURA JSON OBRIGATÓRIA (em cada seção, "title" e "content" são obrigató
   ]
 }`;
 
-function buildExamContextPrompt(examCode: 'AI-200' | 'AI-103', skills: ExamSkill[]): string {
+const ITALIAN_SYSTEM_PROMPT = `Você é um professor especialista em ensino de Italiano para falantes nativos de Português Brasileiro (metodologia 40/60: Input Compreensível i+1 + Recuperação Ativa Contextual).
+Gere material de estudo graduado e cartões práticos rigorosos em formato JSON puro.
+
+Diretrizes da metodologia 40/60:
+1. ETAPA DE LEITURA (40% do estudo): Gere seções em "studyGuide".
+   - "title": título claro da lição/seção.
+   - "content": explicação curta e direta em Português Brasileiro (1 a 2 parágrafos).
+   - "executiveSummary": resumo em 1 frase do objetivo comunicativo.
+   - "italianParagraphs": array de frases/parágrafos graduados em Italiano com tradução em PT-BR e guia fonético opcional para brasileiros (ex: "chiamo -> kiá-mo"):
+     [{ "italian": "...", "portuguese": "...", "phoneticHint": "..." }]
+   - "vocabulary": array de expressões e chunks úteis em contexto (nunca palavras soltas sem sentido):
+     [{ "italian": "...", "portuguese": "...", "phonetic": "...", "example": "..." }]
+   - "grammarNotes": regras práticas curtas em PT-BR (omitir se não aplicável).
+   - "cognateTraps": alertas de Falsos Cognatos e armadilhas PT-BR <-> IT (ex: "burro = manteiga, e não animal").
+
+2. ETAPA DE PRÁTICA (60% do estudo): Gere cartões contextuais em "flashcards" (sempre em frases reais, nunca tradução seca de palavra isolada).
+   - Distribua os formatos aproximadamente em:
+     * ~40% "cloze": frase em italiano com uma lacuna "___" em "front", dica curta em PT-BR, frase completa e tradução em "back", e "languageMeta": { "audioText": "frase completa em italiano", "clozeAnswer": "palavra da lacuna", "phoneticHint": "...", "grammarNote": "...", "cefrLevel": "A0|A1|A2|B1" }.
+     * ~35% "multiple-choice": 4 opções (A, B, C, D) testando artigos, preposições, essere/avere, falsos cognatos ou compreensão contextual, com "explanation" em PT-BR.
+     * ~25% "flip": frase curta em italiano em "front" e tradução + nota de uso em "back", com "languageMeta": { "audioText": "frase em italiano", "phoneticHint": "...", "cefrLevel": "..." }.
+
+ESTRUTURA JSON OBRIGATÓRIA:
+{
+  "studyGuide": [
+    {
+      "title": "Título da Seção",
+      "content": "Explicação curta em PT-BR.",
+      "executiveSummary": "Objetivo comunicativo em uma frase.",
+      "italianParagraphs": [
+        { "italian": "Ciao! Io mi chiamo Marco.", "portuguese": "Oi! Eu me chamo Marco.", "phoneticHint": "chiamo -> kiá-mo" }
+      ],
+      "vocabulary": [
+        { "italian": "Mi chiamo...", "portuguese": "Eu me chamo...", "phonetic": "mi kiá-mo", "example": "Mi chiamo Giulia." }
+      ],
+      "grammarNotes": ["Em italiano, spesso se omite o pronome 'io' quando o verbo já indica a pessoa."],
+      "cognateTraps": ["'Salire' significa subir, não sair (uscire)."]
+    }
+  ],
+  "flashcards": [
+    {
+      "front": "Complete: Io ___ un caffè, per favore. (dica: pegar/pedir - prendere)",
+      "back": "Io prendo un caffè, per favore. — Eu pego/peço um café, por favor.",
+      "format": "cloze",
+      "languageMeta": {
+        "audioText": "Io prendo un caffè, per favore.",
+        "clozeAnswer": "prendo",
+        "phoneticHint": "prên-do",
+        "grammarNote": "1ª pessoa do singular de prendere no presente.",
+        "cefrLevel": "A0"
+      },
+      "tags": ["italiano", "bar", "a0"],
+      "difficulty": "easy",
+      "importance": 9,
+      "kind": "question"
+    }
+  ]
+}`;
+
+function buildExamContextPrompt(examCode: StudyTrackId, skills: ExamSkill[]): string {
   const skillList = skills
     .map((s) => `- ${s.title} (${s.weight}%): ${s.description}\n  Sub-tópicos: ${s.subSkills.join(', ')}`)
     .join('\n\n');
@@ -97,6 +160,26 @@ ${skillList}
 
 INSTRUÇÃO: Priorize na apostila e nas questões os tópicos de maior peso e os sub-tópicos listados.
 Não inclua na apostila assuntos que não estejam na fonte.`;
+}
+
+function buildItalianContextPrompt(
+  cefrLevel: CefrLevel,
+  skills: ExamSkill[],
+  recycledTerms: string[] = []
+): string {
+  const skillList = skills.length
+    ? skills.map((s) => `- ${s.title}: ${s.description}`).join('\n')
+    : '- Compreensão gradual i+1 e estruturas essenciais do nível.';
+  const recycledBlock = recycledTerms.length
+    ? `\nTERMOS PARA RECICLAR NATURALMENTE (palavras em que o aluno teve dificuldade recentemente): ${recycledTerms.join(', ')}.`
+    : '';
+
+  return `IDIOMA ALVO: ITALIANO (Nível CEFR: ${cefrLevel})
+PÚBLICO: Falante nativo de Português Brasileiro.
+OBJETIVOS DA LIÇÃO:
+${skillList}${recycledBlock}
+
+INSTRUÇÃO: Adapte estritamente o vocabulário e a complexidade das frases ao nível ${cefrLevel}.`;
 }
 
 const MAX_CHUNK_TEXT_CHARS = 6_000;
@@ -134,10 +217,11 @@ const CHUNK_PACE_DELAY_MS = 2_500;
 
 export async function generateFlashcardsFromContent(
   content: Content,
-  examCode: 'AI-200' | 'AI-103',
+  examCode: StudyTrackId,
   examSkills: ExamSkill[],
   config: AIConfig = defaultAIConfig,
-  onProgress?: (percent: number, stage?: string) => void
+  onProgress?: (percent: number, stage?: string) => void,
+  options?: { cefrLevel?: CefrLevel; recycledTerms?: string[] }
 ): Promise<AIGeneratedFlashcards> {
   if (!content.chunks || content.chunks.length === 0) {
     throw new Error('Conteúdo não tem chunks para processar');
@@ -157,6 +241,8 @@ export async function generateFlashcardsFromContent(
   const allFlashcards: AIGeneratedFlashcards['flashcards'] = [];
   const studyGuide: AIGeneratedFlashcards['studyGuide'] = [];
   const chunks = content.chunks.slice(0, MAX_CHUNKS_PER_CONTENT);
+  const cefrLevel = options?.cefrLevel ?? content.cefrLevel ?? 'A0';
+  const recycledTerms = options?.recycledTerms ?? [];
 
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i];
@@ -175,7 +261,9 @@ export async function generateFlashcardsFromContent(
           basePercent,
           `Analisando parte ${i + 1} de ${chunks.length} (${candidate.provider}: ${candidate.model})`
         );
-      }
+      },
+      cefrLevel,
+      recycledTerms
     );
     allFlashcards.push(...result.flashcards);
     studyGuide.push(
@@ -212,22 +300,73 @@ async function generateFlashcardsFromChunk(
   chunk: TextChunk,
   chunkIndex: number,
   totalChunks: number,
-  examCode: 'AI-200' | 'AI-103',
+  examCode: StudyTrackId,
   examSkills: ExamSkill[],
   config: AIConfig,
   pool: ModelCandidate[],
   poolState: ModelPoolState,
-  onAttempt?: (candidate: ModelCandidate) => void
+  onAttempt?: (candidate: ModelCandidate) => void,
+  cefrLevel: CefrLevel = 'A0',
+  recycledTerms: string[] = []
 ): Promise<AIGeneratedFlashcards> {
-  const prompt = `${SYSTEM_PROMPT}
+  const isItalian = examCode === 'ITALIANO';
+  const systemBlock = isItalian ? ITALIAN_SYSTEM_PROMPT : SYSTEM_PROMPT;
+  const contextBlock = isItalian
+    ? buildItalianContextPrompt(cefrLevel, examSkills, recycledTerms)
+    : buildExamContextPrompt(examCode, examSkills);
 
-${buildExamContextPrompt(examCode, examSkills)}
+  const prompt = `${systemBlock}
+
+${contextBlock}
 
 ${buildContentPrompt(chunk, chunkIndex, totalChunks)}
 
 Lembre-se: retorne APENAS o JSON válido, sem markdown ou texto extra.`;
 
   return callWithModelRotation(prompt, config, pool, poolState, onAttempt);
+}
+
+export async function generateDailyItalianMaterial(
+  options: {
+    level: CefrLevel;
+    format: string;
+    customTopic?: string;
+    recycledTerms: string[];
+  },
+  config: AIConfig = defaultAIConfig
+): Promise<AIGeneratedFlashcards> {
+  const pool = buildCandidatePool(config);
+  if (pool.length === 0) {
+    throw new Error('Nenhum provedor ou chave de IA configurado.');
+  }
+
+  const poolState: ModelPoolState = {
+    disabled: new Set(),
+    cooldownUntil: new Map(),
+    cursor: 0,
+  };
+
+  const topicDescription = options.customTopic?.trim()
+    ? `Tema escolhido pelo aluno: "${options.customTopic.trim()}".`
+    : `Formato sugerido: ${options.format}. Crie uma situação cotidiana autêntica na Itália.`;
+
+  const recycledInstruction = options.recycledTerms.length
+    ? `OBRIGATÓRIO: Incorpore de forma natural no texto em italiano e nos cartões pelo menos 2 destes termos que o aluno errou recentemente: ${options.recycledTerms.join(', ')}.`
+    : 'Foque em expressões de altíssima frequência do dia a dia.';
+
+  const prompt = `${ITALIAN_SYSTEM_PROMPT}
+
+${buildItalianContextPrompt(options.level, [], options.recycledTerms)}
+
+TAREFA: Crie uma LEITURA DIÁRIA INÉDITA em Italiano (${options.format}) para o nível ${options.level}.
+- ${topicDescription}
+- ${recycledInstruction}
+- Gere de 5 a 8 frases/parágrafos em "italianParagraphs" (curtos, naturais e graduados para ${options.level}).
+- Gere entre 6 e 10 flashcards contextuais misturando "cloze", "multiple-choice" e "flip".
+
+Lembre-se: retorne APENAS o JSON válido, sem markdown ou texto extra.`;
+
+  return callWithModelRotation(prompt, config, pool, poolState);
 }
 
 // ============================================
@@ -832,6 +971,35 @@ function parseAIResponse(response: string): AIGeneratedFlashcards {
             };
           }
 
+          const italianParagraphs: ItalianParagraph[] | undefined = Array.isArray(section.italianParagraphs)
+            ? section.italianParagraphs
+                .map((p: Record<string, unknown>) => ({
+                  italian: String(p?.italian || '').trim(),
+                  portuguese: String(p?.portuguese || '').trim(),
+                  phoneticHint: optionalSectionText(p?.phoneticHint),
+                }))
+                .filter((p) => p.italian && p.portuguese)
+            : undefined;
+
+          const vocabulary: VocabularyItem[] | undefined = Array.isArray(section.vocabulary)
+            ? section.vocabulary
+                .map((v: Record<string, unknown>) => ({
+                  italian: String(v?.italian || '').trim(),
+                  portuguese: String(v?.portuguese || '').trim(),
+                  phonetic: optionalSectionText(v?.phonetic),
+                  example: optionalSectionText(v?.example),
+                }))
+                .filter((v) => v.italian && v.portuguese)
+            : undefined;
+
+          const grammarNotes = Array.isArray(section.grammarNotes)
+            ? section.grammarNotes.map((g: unknown) => String(g).trim()).filter(Boolean)
+            : undefined;
+
+          const cognateTraps = Array.isArray(section.cognateTraps)
+            ? section.cognateTraps.map((g: unknown) => String(g).trim()).filter(Boolean)
+            : undefined;
+
           return {
             title,
             content,
@@ -840,6 +1008,10 @@ function parseAIResponse(response: string): AIGeneratedFlashcards {
             ...(decisionCriteria && { decisionCriteria }),
             gotchas: gotchas && gotchas.length > 0 ? gotchas : undefined,
             comparisonTable,
+            ...(italianParagraphs && italianParagraphs.length > 0 && { italianParagraphs }),
+            ...(vocabulary && vocabulary.length > 0 && { vocabulary }),
+            ...(grammarNotes && grammarNotes.length > 0 && { grammarNotes }),
+            ...(cognateTraps && cognateTraps.length > 0 && { cognateTraps }),
           };
         })
         .filter((section: { title: string; content: string }) => section.title && section.content),
@@ -860,14 +1032,39 @@ function parseAIResponse(response: string): AIGeneratedFlashcards {
             }));
           }
 
-          const format = options && options.length >= 2 ? 'multiple-choice' : (fc.format === 'multiple-choice' ? 'multiple-choice' : 'flip');
+          const format =
+            options && options.length >= 2
+              ? 'multiple-choice'
+              : fc.format === 'cloze'
+                ? 'cloze'
+                : fc.format === 'multiple-choice'
+                  ? 'multiple-choice'
+                  : 'flip';
+
+          let languageMeta: FlashcardLanguageMeta | undefined = undefined;
+          if (fc.languageMeta && typeof fc.languageMeta === 'object') {
+            const lm = fc.languageMeta as Record<string, unknown>;
+            const cefr = lm.cefrLevel;
+            languageMeta = {
+              audioText: optionalSectionText(lm.audioText),
+              phoneticHint: optionalSectionText(lm.phoneticHint),
+              literalTranslation: optionalSectionText(lm.literalTranslation),
+              grammarNote: optionalSectionText(lm.grammarNote),
+              clozeAnswer: optionalSectionText(lm.clozeAnswer),
+              cefrLevel:
+                cefr === 'A0' || cefr === 'A1' || cefr === 'A2' || cefr === 'B1' || cefr === 'B2'
+                  ? cefr
+                  : undefined,
+            };
+          }
 
           return {
             front,
             back,
             explanation,
-            format: format as 'flip' | 'multiple-choice',
+            format: format as 'flip' | 'multiple-choice' | 'cloze',
             options,
+            ...(languageMeta && { languageMeta }),
             tags: Array.isArray(fc.tags) ? fc.tags.map(String) : [],
             difficulty: ['easy', 'medium', 'hard'].includes(String(fc.difficulty))
               ? (fc.difficulty as 'easy' | 'medium' | 'hard')
@@ -900,7 +1097,7 @@ function deduplicateFlashcards(flashcards: AIGeneratedFlashcards['flashcards']):
 export function useAIService() {
   const generateFlashcards = async (
     content: Content,
-    examCode: 'AI-200' | 'AI-103',
+    examCode: StudyTrackId,
     examSkills: ExamSkill[]
   ): Promise<AIGeneratedFlashcards> => {
     return generateFlashcardsFromContent(content, examCode, examSkills);

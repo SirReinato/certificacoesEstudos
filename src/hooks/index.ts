@@ -141,14 +141,14 @@ export function useContentProcessor() {
       }
 
       const targetTrack = content.studyTrack ?? detectExamCode(content);
-      const examCode = targetTrack === 'ITALIANO' ? 'AI-200' : targetTrack;
-      const exam = await examService.get(examCode);
+      const exam = targetTrack === 'ITALIANO' ? undefined : await examService.get(targetTrack);
       const aiResult = await generateFlashcardsFromContent(
         content,
-        examCode,
+        targetTrack,
         exam?.skills ?? [],
         config,
-        onAIProgress
+        onAIProgress,
+        { cefrLevel: content.cefrLevel }
       );
 
       if (aiResult.studyGuide.length === 0) {
@@ -164,6 +164,7 @@ export function useContentProcessor() {
           back: fc.back,
           format: fc.format || 'flip',
           options: fc.options,
+          languageMeta: fc.languageMeta,
           explanation: fc.explanation,
           tags: fc.tags,
           kind: 'question' as const,
