@@ -8,8 +8,9 @@ import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTheme } from '../theme';
 import { STUDY_TRACK_LIST, useStudyTrack } from '../context/StudyTrackContext';
-import { useContentProcessor } from '../hooks';
+import { resolveAIConfig, useContentProcessor } from '../hooks';
 import { fetchAndExtractLink } from '../services/contentIngestion';
+import { generateDailyItalianStory } from '../services/italianStudyService';
 import type { CefrLevel, StudyTrackId } from '../types';
 
 const PageHeader = styled.div`
@@ -101,6 +102,35 @@ const CefrSelectStl = styled.select`
   background: ${({ theme }) => theme.colors.background.primary};
   color: ${({ theme }) => theme.colors.text.primary};
   font-size: ${({ theme }) => theme.fontSizes.sm};
+`;
+
+const DailyItalianShortcutStl = styled.div`
+  margin-top: ${({ theme }) => theme.spacing[4]};
+  padding: ${({ theme }) => theme.spacing[4]};
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: rgba(5, 150, 105, 0.1);
+  border: 1px solid rgba(5, 150, 105, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing[3]};
+`;
+
+const DailyItalianBtnStl = styled.button`
+  padding: ${({ theme }) => theme.spacing[2]} ${({ theme }) => theme.spacing[4]};
+  border-radius: ${({ theme }) => theme.radii.md};
+  border: none;
+  background: #059669;
+  color: #ffffff;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  font-weight: ${({ theme }) => theme.fontWeights.semibold};
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
 `;
 
 const TabNav = styled.div`
@@ -455,6 +485,7 @@ export function NovoConteudo() {
   const { activeTrack, setActiveTrack } = useStudyTrack();
   const [selectedTrack, setSelectedTrack] = useState<StudyTrackId>(activeTrack);
   const [cefrLevel, setCefrLevel] = useState<CefrLevel>('A0');
+  const [generatingDaily, setGeneratingDaily] = useState(false);
   const [activeTab, setActiveTab] = useState<'markdown' | 'pdf' | 'link' | 'text'>('markdown');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
@@ -501,6 +532,28 @@ export function NovoConteudo() {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
   }, []);
+
+  const handleQuickDailyItalian = useCallback(async () => {
+    setGeneratingDaily(true);
+    try {
+      const { config, hasCredentials } = await resolveAIConfig();
+      if (!hasCredentials) {
+        showToast('Configure um provedor de IA em Configurações.', 'error');
+        return;
+      }
+      const result = await generateDailyItalianStory(
+        { level: cefrLevel, format: 'Diálogo Cotidiano' },
+        config
+      );
+      if (activeTrack !== 'ITALIANO') setActiveTrack('ITALIANO');
+      showToast(`Texto diário gerado! ${result.flashcardsCount} cartões prontos.`, 'success');
+      navigate(`/estudo?content=${encodeURIComponent(result.contentId)}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Erro ao gerar texto diário.', 'error');
+    } finally {
+      setGeneratingDaily(false);
+    }
+  }, [cefrLevel, activeTrack, setActiveTrack, showToast, navigate]);
 
   // Sincronizar erro do hook com toast
   useEffect(() => {
@@ -729,20 +782,37 @@ export function NovoConteudo() {
             </TrackSelectorGridStl>
 
             {selectedTrack === 'ITALIANO' && (
-              <div style={{ marginTop: theme.spacing[4] }}>
-                <Label htmlFor="cefr-level">Nível CEFR do Material (Italiano)</Label>
-                <CefrSelectStl
-                  id="cefr-level"
-                  value={cefrLevel}
-                  disabled={processing}
-                  onChange={(e) => setCefrLevel(e.target.value as CefrLevel)}
-                >
-                  <option value="A0">A0 — Iniciante Absoluto (Sobrevivência e Fonética)</option>
-                  <option value="A1">A1 — Básico (Cotidiano e Presente)</option>
-                  <option value="A2">A2 — Pré-intermediário (Passado e Conversação)</option>
-                  <option value="B1">B1 — Intermediário (Textos e Opiniões)</option>
-                </CefrSelectStl>
-              </div>
+              <>
+                <div style={{ marginTop: theme.spacing[4] }}>
+                  <Label htmlFor="cefr-level">Nível CEFR do Material (Italiano)</Label>
+                  <CefrSelectStl
+                    id="cefr-level"
+                    value={cefrLevel}
+                    disabled={processing || generatingDaily}
+                    onChange={(e) => setCefrLevel(e.target.value as CefrLevel)}
+                  >
+                    <option value="A0">A0 — Iniciante Absoluto (Sobrevivência e Fonética)</option>
+                    <option value="A1">A1 — Básico (Cotidiano e Presente)</option>
+                    <option value="A2">A2 — Pré-intermediário (Passado e Conversação)</option>
+                    <option value="B1">B1 — Intermediário (Textos e Opiniões)</option>
+                  </CefrSelectStl>
+                </div>
+                <DailyItalianShortcutStl>
+                  <div style={{ fontSize: '0.85rem' }}>
+                    <strong>Quer praticar agora sem importar arquivo?</strong>
+                    <div style={{ opacity: 0.8 }}>
+                      Gere um diálogo inédito nível {cefrLevel} reciclando suas palavras com mais erros.
+                    </div>
+                  </div>
+                  <DailyItalianBtnStl
+                    type="button"
+                    disabled={processing || generatingDaily}
+                    onClick={() => void handleQuickDailyItalian()}
+                  >
+                    {generatingDaily ? 'Gerando...' : '✨ Gerar Texto Diário com IA'}
+                  </DailyItalianBtnStl>
+                </DailyItalianShortcutStl>
+              </>
             )}
           </TrackSelectorBoxStl>
 

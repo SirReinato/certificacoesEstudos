@@ -3,7 +3,7 @@
  * Versão aprimorada com layout moderno e cards corrigidos
  */
 
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import styled from 'styled-components';
 import { useTheme } from '../theme';
@@ -13,6 +13,7 @@ import { flashcardService, sessionService } from '../storage';
 import { ActivityHeatmap } from '../components/dashboard/ActivityHeatmap';
 import { RetentionChart } from '../components/dashboard/RetentionChart';
 import { OfficialStudy } from '../components/dashboard/OfficialStudy';
+import { ItalianDashboardPanel } from '../components/dashboard/ItalianDashboardPanel';
 import type { Flashcard } from '../types';
 import { examGuides, getStudyTrail, type ExamCode } from '../services/studyTrail';
 
@@ -299,6 +300,7 @@ const LoadingSkeleton = styled.div`
 
 export function Dashboard() {
   const theme = useTheme();
+  const navigate = useNavigate();
   const { activeTrack, trackMeta, setActiveTrack } = useStudyTrack();
   const { contents, stats, refresh } = useLibrary(activeTrack);
   const exam: ExamCode = activeTrack === 'AI-103' ? 'AI-103' : 'AI-200';
@@ -515,7 +517,16 @@ export function Dashboard() {
         </QuickActions>
       </Section>
 
-      {activeTrack !== 'ITALIANO' && (
+      {activeTrack === 'ITALIANO' ? (
+        <ItalianDashboardPanel
+          contents={contents}
+          cards={trailCards ?? []}
+          onGenerated={(contentId) => {
+            refresh();
+            navigate(`/estudo?content=${encodeURIComponent(contentId)}`);
+          }}
+        />
+      ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))', gap: theme.spacing[6], marginBottom: theme.spacing[8] }}>
           <ProgressSection>
             <ProgressHeader>
