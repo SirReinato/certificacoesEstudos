@@ -312,8 +312,6 @@ export const contentService = {
 // FLASHCARD SERVICE
 // ============================================
 
-const reviewedFlashcardFilter = 'last_reviewed.not.is.null,repetitions.gt.0,lapses.gt.0';
-
 export const flashcardService = {
   async getAll(): Promise<Flashcard[]> {
     const { data, error } = await supabase
@@ -340,7 +338,7 @@ export const flashcardService = {
     let query = supabase
       .from('flashcards')
       .select('*')
-      .or(reviewedFlashcardFilter)
+      .neq('state', 'new')
       .lte('next_review', now)
       .order('next_review', { ascending: true })
       .order('id', { ascending: true });
@@ -358,9 +356,7 @@ export const flashcardService = {
     let query = supabase
       .from('flashcards')
       .select('*')
-      .is('last_reviewed', null)
-      .eq('repetitions', 0)
-      .eq('lapses', 0)
+      .eq('state', 'new')
       .order('importance', { ascending: false })
       .order('created_at', { ascending: true })
       .order('id', { ascending: true });
@@ -378,7 +374,7 @@ export const flashcardService = {
       .from('flashcards')
       .select('id')
       .eq('content_id', contentId)
-      .or(reviewedFlashcardFilter)
+      .neq('state', 'new')
       .limit(1);
 
     if (error) throw new Error(`Falha ao buscar o progresso do tema: ${error.message}`);
@@ -389,7 +385,7 @@ export const flashcardService = {
     let query = supabase
       .from('flashcards')
       .select('*')
-      .or(reviewedFlashcardFilter)
+      .neq('state', 'new')
       .gt('next_review', now)
       .order('next_review', { ascending: true })
       .order('id', { ascending: true })
