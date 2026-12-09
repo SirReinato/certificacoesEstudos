@@ -7,6 +7,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { ThemeProvider } from './theme';
 import { GlobalStyle } from './theme';
 import { AuthProvider } from './context/AuthContext';
+import { StudyTrackProvider } from './context/StudyTrackContext';
 import AppRoutes from './routes/AppRoutes';
 
 export default function App() {
@@ -14,9 +15,11 @@ export default function App() {
     <ThemeProvider defaultTheme="light" enableSystem={true}>
       <GlobalStyle />
       <AuthProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
+        <StudyTrackProvider>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </StudyTrackProvider>
       </AuthProvider>
     </ThemeProvider>
   );

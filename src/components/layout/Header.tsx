@@ -6,7 +6,59 @@ import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useThemeControl } from '../../theme';
+import { STUDY_TRACK_LIST, useStudyTrack } from '../../context/StudyTrackContext';
 import { ChevronRightIcon, MenuIcon, MoonIcon, SunIcon } from '../ui/Icons';
+
+const TrackAccentBarStl = styled.div<{ $accent: string }>`
+  height: 3px;
+  width: 100%;
+  background: ${({ $accent }) => $accent};
+  transition: background ${({ theme }) => theme.transitions.fast};
+`;
+
+const TrackSwitcherStl = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: ${({ theme }) => theme.radii.full};
+  background: ${({ theme }) => theme.colors.background.tertiary};
+  border: 1px solid ${({ theme }) => theme.colors.border.primary};
+`;
+
+const TrackPillButtonStl = styled.button<{ $active: boolean; $accent: string; $accentSoft: string }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: ${({ theme }) => theme.radii.full};
+  border: 1px solid ${({ $active, $accent }) => ($active ? $accent : 'transparent')};
+  background: ${({ $active, $accentSoft }) => ($active ? $accentSoft : 'transparent')};
+  color: ${({ theme, $active, $accent }) => ($active ? $accent : theme.colors.text.secondary)};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: ${({ theme, $active }) => ($active ? theme.fontWeights.bold : theme.fontWeights.medium)};
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all ${({ theme }) => theme.transitions.fast};
+
+  &:hover {
+    color: ${({ theme, $active, $accent }) => ($active ? $accent : theme.colors.text.primary)};
+    background: ${({ theme, $active, $accentSoft }) => ($active ? $accentSoft : theme.colors.background.secondary)};
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.brand.light};
+  }
+
+  @media (max-width: 768px) {
+    padding: 0 8px;
+    span.track-label {
+      display: ${({ $active }) => ($active ? 'inline' : 'none')};
+    }
+  }
+`;
 
 const HeaderWrapper = styled.header`
   position: sticky;
@@ -254,6 +306,7 @@ function getBreadcrumbLabel(pathname: string): string {
 
 export function Header() {
   const { themeName, toggleTheme, fontSizePx, cycleFontSize } = useThemeControl();
+  const { activeTrack, trackMeta, setActiveTrack } = useStudyTrack();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -270,6 +323,7 @@ export function Header() {
 
   return (
     <HeaderWrapper>
+      <TrackAccentBarStl $accent={trackMeta.accent} aria-hidden="true" />
       <HeaderInner>
         <LeftGroupStl>
           <SidebarToggle
@@ -291,6 +345,23 @@ export function Header() {
         </LeftGroupStl>
 
         <HeaderActions>
+          <TrackSwitcherStl role="group" aria-label="Campo de estudo ativo">
+            {STUDY_TRACK_LIST.map((track) => (
+              <TrackPillButtonStl
+                key={track.id}
+                type="button"
+                $active={activeTrack === track.id}
+                $accent={track.accent}
+                $accentSoft={track.accentSoft}
+                aria-pressed={activeTrack === track.id}
+                title={`${track.label} — ${track.subtitle}`}
+                onClick={() => setActiveTrack(track.id)}
+              >
+                <span aria-hidden="true">{track.icon}</span>
+                <span className="track-label">{track.shortLabel}</span>
+              </TrackPillButtonStl>
+            ))}
+          </TrackSwitcherStl>
           <FontSizeToggleStl
             type="button"
             $active={fontSizePx > 16}

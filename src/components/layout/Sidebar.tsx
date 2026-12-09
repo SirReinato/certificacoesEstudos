@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import styled from 'styled-components';
 import { useThemeControl } from '../../theme';
+import { useStudyTrack } from '../../context/StudyTrackContext';
 import { contentService } from '../../storage';
 import { BrandLogo } from '../ui/BrandLogo';
 import {
@@ -343,10 +344,10 @@ const UserName = styled.span`
   text-overflow: ellipsis;
 `;
 
-const UserRole = styled.span`
+const UserRole = styled.span<{ $accent?: string }>`
   font-size: 11px;
   font-weight: ${({ theme }) => theme.fontWeights.medium};
-  color: ${({ theme }) => (theme.name === 'dark' ? '#818cf8' : '#4f46e5')};
+  color: ${({ theme, $accent }) => $accent || (theme.name === 'dark' ? '#818cf8' : '#4f46e5')};
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -354,6 +355,7 @@ const UserRole = styled.span`
 
 export function Sidebar() {
   const { themeName, toggleTheme } = useThemeControl();
+  const { trackMeta } = useStudyTrack();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -518,7 +520,9 @@ export function Sidebar() {
             <UserAvatar>R</UserAvatar>
             <UserDetails $collapsed={collapsed}>
               <UserName>Renato</UserName>
-              <UserRole>AI-200 / AI-103</UserRole>
+              <UserRole $accent={trackMeta.accent}>
+                {trackMeta.icon} {trackMeta.label}
+              </UserRole>
             </UserDetails>
             {!collapsed && (
               <span style={{ color: 'inherit', opacity: 0.5, display: 'inline-flex' }}>
