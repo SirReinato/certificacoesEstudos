@@ -28,6 +28,7 @@ function toContent(row: Record<string, unknown>): Content {
     flashcardsCount: Number(row.flashcards_count ?? 0),
     reviewedCount: Number(row.reviewed_count ?? 0),
     mastery: Number(row.mastery ?? 0),
+    lastStudied: row.last_studied ? String(row.last_studied) : undefined,
     extractedText: row.extracted_text ? String(row.extracted_text) : undefined,
     chunks: Array.isArray(row.chunks) ? (row.chunks as Content['chunks']) : undefined,
     studyGuide: Array.isArray(row.study_guide) ? (row.study_guide as Content['studyGuide']) : undefined,
@@ -46,6 +47,7 @@ function fromContent(content: Partial<Content>, userId: string): Record<string, 
   if (content.flashcardsCount !== undefined) row.flashcards_count = content.flashcardsCount;
   if (content.reviewedCount !== undefined) row.reviewed_count = content.reviewedCount;
   if (content.mastery !== undefined) row.mastery = content.mastery;
+  if (content.lastStudied !== undefined) row.last_studied = content.lastStudied;
   if (content.extractedText !== undefined) row.extracted_text = content.extractedText;
   if (content.chunks !== undefined) row.chunks = content.chunks;
   if (content.studyGuide !== undefined) row.study_guide = content.studyGuide;
@@ -284,6 +286,25 @@ export const contentService = {
       byType,
       totalFlashcards,
     };
+  },
+
+  async refreshProgress(contentId: string, studiedAt = new Date().toISOString()): Promise<void> {
+    const cards = await flashcardService.getByContentId(contentId);
+    const flashcardsCount = cards.length;
+    const reviewedCount = cards.filter((card) => card.state !== 'new').length;
+    const masteryScore = cards.reduce((acc, card) => {
+      if (card.state === 'new') return acc;
+      if (card.state === 'review') return acc + (card.interval >= 4 ? 1 : 0.7);
+      return acc + 0.3;
+    }, 0);
+    const mastery = flashcardsCount > 0 ? Math.round((masteryScore / flashcardsCount) * 100) : 0;
+
+    await this.update(contentId, {
+      flashcardsCount,
+      reviewedCount,
+      mastery,
+      lastStudied: studiedAt,
+    });
   },
 };
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { flashcardService, sessionService } from '../storage';
+import { contentService, flashcardService, sessionService } from '../storage';
 import { scheduleReview, type CardRating } from '../utils/sm2';
 import type { Flashcard } from '../types';
 
@@ -92,6 +92,7 @@ export function useStudySession() {
         const { update } = scheduleReview(currentCard, rating);
         await flashcardService.update(currentCard.id, update);
         reviewedCard = { ...currentCard, ...update };
+        void contentService.refreshProgress(currentCard.contentId, update.lastReviewed).catch(() => undefined);
       }
 
       const correctCount = session.correctCount + (rating !== 'again' ? 1 : 0);
