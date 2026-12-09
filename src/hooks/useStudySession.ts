@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { contentService, flashcardService, sessionService, settingsService } from '../storage';
 import { scheduleReview, type CardRating } from '../utils/sm2';
-import type { Flashcard } from '../types';
+import type { Flashcard, StudyTrackId } from '../types';
 
 type StartResult =
   | { status: 'started' }
@@ -15,6 +15,7 @@ export function useStudySession() {
     cards: Flashcard[];
     waiting: Flashcard[];
     contentId?: string;
+    studyTrack?: StudyTrackId;
     currentIndex: number;
     correctCount: number;
     againCount: number;
@@ -41,13 +42,19 @@ export function useStudySession() {
   const grading = useRef(false);
   const [historyPending, setHistoryPending] = useState(false);
 
-  const startSession = useCallback(async (limit = 40, contentId?: string, practice = false, newCardsLimit?: number): Promise<StartResult> => {
+  const startSession = useCallback(async (
+    limit = 40,
+    contentId?: string,
+    practice = false,
+    newCardsLimit?: number,
+    studyTrack?: StudyTrackId
+  ): Promise<StartResult> => {
     const now = new Date().toISOString();
     const configuredNewLimit = newCardsLimit ?? (await settingsService.get().catch(() => undefined))?.dailyGoal?.newCardsLimit ?? 20;
     const effectiveNewLimit = Math.max(0, Math.min(limit, configuredNewLimit));
     const [dueCards, newCards] = await Promise.all([
-      flashcardService.getDue(limit, contentId, now),
-      effectiveNewLimit > 0 ? flashcardService.getNewCards(contentId, effectiveNewLimit) : Promise.resolve([]),
+      flashcardService.getDue(limit, contentId, now, studyTrack),
+      effectiveNewLimit > 0 ? flashcardService.getNewCards(contentId, effectiveNewLimit, studyTrack) : Promise.resolve([]),
     ]);
     const byId = new Map<string, Flashcard>();
     const isIntraDay = (card: Flashcard) => card.state === 'learning' || card.state === 'relearning';
@@ -62,7 +69,7 @@ export function useStudySession() {
     let isPractice = false;
 
     if (cards.length === 0) {
-      const upcoming = await flashcardService.getUpcoming(contentId, now, practice ? limit : 1);
+      const upcoming = await flashcardService.getUpcoming(contentId, now, practice ? limit : 1, studyTrack);
       if (upcoming.length > 0) {
         if (!practice || !contentId) return { status: 'scheduled', nextReview: upcoming[0].nextReview };
         cards = upcoming;
@@ -74,6 +81,7 @@ export function useStudySession() {
     setSession({
       id: null,
       contentId,
+      studyTrack: studyTrack ?? cards[0]?.studyTrack ?? 'AI-200',
       waiting: [],
       practice: isPractice,
       cards,
@@ -120,6 +128,7 @@ export function useStudySession() {
           if (!sessionId) {
             sessionId = await sessionService.create({
               date: startedAt.split('T')[0], startedAt, startTime: startedAt,
+              studyTrack: session.studyTrack ?? currentCard.studyTrack ?? 'AI-200',
               contentId: session.contentId, contentIds: session.contentId ? [session.contentId] : [],
               cardsReviewed, cardsCorrect: correctCount, cardsAgain: againCount,
               cardsHard: hardCount, cardsGood: goodCount, cardsEasy: easyCount,
@@ -185,6 +194,7 @@ export function useStudySession() {
       const startedAt = new Date(session.startTime ?? endedAt.getTime()).toISOString();
       await sessionService.create({
         ...summary, date: startedAt.split('T')[0], startedAt, startTime: startedAt,
+        studyTrack: session.studyTrack ?? 'AI-200',
         contentId: session.contentId, contentIds: session.contentId ? [session.contentId] : [],
       });
     }

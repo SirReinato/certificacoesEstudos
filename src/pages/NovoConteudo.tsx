@@ -7,8 +7,10 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTheme } from '../theme';
+import { STUDY_TRACK_LIST, useStudyTrack } from '../context/StudyTrackContext';
 import { useContentProcessor } from '../hooks';
 import { fetchAndExtractLink } from '../services/contentIngestion';
+import type { CefrLevel, StudyTrackId } from '../types';
 
 const PageHeader = styled.div`
   display: flex;
@@ -56,6 +58,49 @@ const BackButton = styled.button`
 const FormContainer = styled.div`
   max-width: 800px;
   margin: 0 auto;
+`;
+
+const TrackSelectorBoxStl = styled.section`
+  background: ${({ theme }) => theme.colors.background.secondary};
+  border: 1px solid ${({ theme }) => theme.colors.border.primary};
+  border-radius: ${({ theme }) => theme.radii.lg};
+  padding: ${({ theme }) => theme.spacing[4]};
+  margin-bottom: ${({ theme }) => theme.spacing[6]};
+`;
+
+const TrackSelectorGridStl = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: ${({ theme }) => theme.spacing[3]};
+  margin-top: ${({ theme }) => theme.spacing[2]};
+`;
+
+const TrackOptionCardStl = styled.button<{ $active: boolean; $accent: string; $accentSoft: string }>`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[3]};
+  padding: ${({ theme }) => theme.spacing[3]};
+  border-radius: ${({ theme }) => theme.radii.md};
+  border: 2px solid ${({ theme, $active, $accent }) => ($active ? $accent : theme.colors.border.primary)};
+  background: ${({ theme, $active, $accentSoft }) => ($active ? $accentSoft : theme.colors.background.primary)};
+  color: ${({ theme }) => theme.colors.text.primary};
+  text-align: left;
+  cursor: pointer;
+  transition: all ${({ theme }) => theme.transitions.fast};
+
+  &:hover:not(:disabled) {
+    border-color: ${({ $accent }) => $accent};
+  }
+`;
+
+const CefrSelectStl = styled.select`
+  width: 100%;
+  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
+  border: 1px solid ${({ theme }) => theme.colors.border.primary};
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: ${({ theme }) => theme.colors.background.primary};
+  color: ${({ theme }) => theme.colors.text.primary};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
 `;
 
 const TabNav = styled.div`
@@ -407,6 +452,9 @@ const ToastAction = styled.button`
 export function NovoConteudo() {
   const theme = useTheme();
   const navigate = useNavigate();
+  const { activeTrack, setActiveTrack } = useStudyTrack();
+  const [selectedTrack, setSelectedTrack] = useState<StudyTrackId>(activeTrack);
+  const [cefrLevel, setCefrLevel] = useState<CefrLevel>('A0');
   const [activeTab, setActiveTab] = useState<'markdown' | 'pdf' | 'link' | 'text'>('markdown');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
@@ -414,7 +462,9 @@ export function NovoConteudo() {
   const [mdFile, setMdFile] = useState<File | null>(null);
   const [mdContent, setMdContent] = useState('');
   const [mdTitle, setMdTitle] = useState('');
-  const [mdTags, setMdTags] = useState('notebooklm, azure');
+  const [mdTags, setMdTags] = useState(
+    activeTrack === 'ITALIANO' ? 'italiano, a0' : `${activeTrack.toLowerCase()}, notebooklm`
+  );
   const mdFileInputRef = useRef<HTMLInputElement>(null);
   
   // PDF state
@@ -502,13 +552,17 @@ export function NovoConteudo() {
     try {
       const payload = mdFile || mdContent;
       const tags = mdTags.split(',').map((t) => t.trim()).filter(Boolean);
-      const result = await processMarkdown(payload, mdTitle, tags);
-      showToast(`Notas do NotebookLM processadas! ${result.content.flashcardsCount} questões geradas.`, 'success');
+      const result = await processMarkdown(payload, mdTitle, tags, {
+        studyTrack: selectedTrack,
+        cefrLevel: selectedTrack === 'ITALIANO' ? cefrLevel : undefined,
+      });
+      if (selectedTrack !== activeTrack) setActiveTrack(selectedTrack);
+      showToast(`Notas processadas! ${result.content.flashcardsCount} questões geradas.`, 'success');
       navigate('/biblioteca');
     } catch {
       // Erro tratado pelo useEffect via hook error state
     }
-  }, [mdFile, mdContent, mdTitle, mdTags, validate, processMarkdown, showToast, navigate]);
+  }, [mdFile, mdContent, mdTitle, mdTags, validate, processMarkdown, selectedTrack, cefrLevel, activeTrack, setActiveTrack, showToast, navigate]);
 
   // PDF handlers
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -581,13 +635,17 @@ export function NovoConteudo() {
     }
 
     try {
-      const result = await processPDF(pdfFile!, pdfTitle, pdfTags.split(',').map(t => t.trim()).filter(Boolean));
+      const result = await processPDF(pdfFile!, pdfTitle, pdfTags.split(',').map(t => t.trim()).filter(Boolean), {
+        studyTrack: selectedTrack,
+        cefrLevel: selectedTrack === 'ITALIANO' ? cefrLevel : undefined,
+      });
+      if (selectedTrack !== activeTrack) setActiveTrack(selectedTrack);
       showToast(`PDF processado! ${result.content.flashcardsCount} flashcards gerados.`, 'success');
       navigate('/biblioteca');
     } catch {
       // Erro tratado pelo useEffect via hook error state
     }
-  }, [pdfFile, pdfTitle, pdfTags, validate, processPDF, showToast, navigate]);
+  }, [pdfFile, pdfTitle, pdfTags, validate, processPDF, selectedTrack, cefrLevel, activeTrack, setActiveTrack, showToast, navigate]);
 
   const handleLinkSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -605,13 +663,17 @@ export function NovoConteudo() {
     }
 
     try {
-      const result = await processLink(linkUrl, linkTitle.trim(), linkTags.split(',').map(t => t.trim()).filter(Boolean));
+      const result = await processLink(linkUrl, linkTitle.trim(), linkTags.split(',').map(t => t.trim()).filter(Boolean), {
+        studyTrack: selectedTrack,
+        cefrLevel: selectedTrack === 'ITALIANO' ? cefrLevel : undefined,
+      });
+      if (selectedTrack !== activeTrack) setActiveTrack(selectedTrack);
       showToast(`Link processado! ${result.content.flashcardsCount} flashcards gerados.`, 'success');
       navigate('/biblioteca');
     } catch {
       // Erro tratado pelo useEffect via hook error state
     }
-  }, [linkUrl, linkTitle, linkTags, validate, processLink, showToast, navigate]);
+  }, [linkUrl, linkTitle, linkTags, validate, processLink, selectedTrack, cefrLevel, activeTrack, setActiveTrack, showToast, navigate]);
 
   const handleTextSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -622,13 +684,17 @@ export function NovoConteudo() {
     }
 
     try {
-      const result = await processText(textContent, textTitle, textTags.split(',').map(t => t.trim()).filter(Boolean));
+      const result = await processText(textContent, textTitle, textTags.split(',').map(t => t.trim()).filter(Boolean), {
+        studyTrack: selectedTrack,
+        cefrLevel: selectedTrack === 'ITALIANO' ? cefrLevel : undefined,
+      });
+      if (selectedTrack !== activeTrack) setActiveTrack(selectedTrack);
       showToast(`Texto processado! ${result.content.flashcardsCount} flashcards gerados.`, 'success');
       navigate('/biblioteca');
     } catch {
       // Erro tratado pelo useEffect via hook error state
     }
-  }, [textTitle, textContent, textTags, validate, processText, showToast, navigate]);
+  }, [textTitle, textContent, textTags, validate, processText, selectedTrack, cefrLevel, activeTrack, setActiveTrack, showToast, navigate]);
 
   return (
     <>
@@ -639,6 +705,47 @@ export function NovoConteudo() {
         </PageHeader>
 
         <FormContainer>
+          <TrackSelectorBoxStl aria-label="Campo de estudo de destino">
+            <Label style={{ marginBottom: 0 }}>Campo de Estudo (Obrigatório) *</Label>
+            <TrackSelectorGridStl>
+              {STUDY_TRACK_LIST.map((track) => (
+                <TrackOptionCardStl
+                  key={track.id}
+                  type="button"
+                  $active={selectedTrack === track.id}
+                  $accent={track.accent}
+                  $accentSoft={track.accentSoft}
+                  aria-pressed={selectedTrack === track.id}
+                  disabled={processing}
+                  onClick={() => setSelectedTrack(track.id)}
+                >
+                  <span style={{ fontSize: '20px' }} aria-hidden="true">{track.icon}</span>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '14px' }}>{track.label}</div>
+                    <div style={{ fontSize: '12px', opacity: 0.78 }}>{track.subtitle}</div>
+                  </div>
+                </TrackOptionCardStl>
+              ))}
+            </TrackSelectorGridStl>
+
+            {selectedTrack === 'ITALIANO' && (
+              <div style={{ marginTop: theme.spacing[4] }}>
+                <Label htmlFor="cefr-level">Nível CEFR do Material (Italiano)</Label>
+                <CefrSelectStl
+                  id="cefr-level"
+                  value={cefrLevel}
+                  disabled={processing}
+                  onChange={(e) => setCefrLevel(e.target.value as CefrLevel)}
+                >
+                  <option value="A0">A0 — Iniciante Absoluto (Sobrevivência e Fonética)</option>
+                  <option value="A1">A1 — Básico (Cotidiano e Presente)</option>
+                  <option value="A2">A2 — Pré-intermediário (Passado e Conversação)</option>
+                  <option value="B1">B1 — Intermediário (Textos e Opiniões)</option>
+                </CefrSelectStl>
+              </div>
+            )}
+          </TrackSelectorBoxStl>
+
           <TabNav role="tablist" aria-label="Tipo de conteúdo">
             <TabButton
               role="tab"

@@ -355,7 +355,7 @@ const UserRole = styled.span<{ $accent?: string }>`
 
 export function Sidebar() {
   const { themeName, toggleTheme } = useThemeControl();
-  const { trackMeta } = useStudyTrack();
+  const { activeTrack, trackMeta } = useStudyTrack();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -370,12 +370,14 @@ export function Sidebar() {
     } catch {
       // ignore storage errors
     }
+  }, []);
 
+  useEffect(() => {
     contentService
-      .getStats()
+      .getStats(activeTrack)
       .then((stats) => setLibraryCount(stats.total))
       .catch(() => {});
-  }, []);
+  }, [activeTrack]);
 
   useEffect(() => {
     if (mounted) {

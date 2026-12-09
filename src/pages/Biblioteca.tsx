@@ -7,7 +7,9 @@ import { useState, useMemo, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import styled, { keyframes } from 'styled-components';
 import { useLibrary } from '../hooks';
-import type { Content } from '../types';
+import { STUDY_TRACKS, STUDY_TRACK_LIST, useStudyTrack } from '../context/StudyTrackContext';
+import { contentService } from '../storage';
+import type { Content, StudyTrackId } from '../types';
 import {
   AlignLeftIcon,
   BookOpenIcon,
@@ -68,7 +70,7 @@ const TitleStl = styled.h1`
   margin: 0;
 `;
 
-const TrailBadgeStl = styled.span`
+const TrailBadgeStl = styled.span<{ $accent?: string; $accentSoft?: string }>`
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -76,9 +78,39 @@ const TrailBadgeStl = styled.span`
   border-radius: ${({ theme }) => theme.radii.full};
   font-size: ${({ theme }) => theme.fontSizes.xs};
   font-weight: ${({ theme }) => theme.fontWeights.semibold};
-  background: rgba(16, 185, 129, 0.12);
-  color: ${({ theme }) => (theme.name === 'dark' ? '#34d399' : '#059669')};
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: ${({ $accentSoft }) => $accentSoft || 'rgba(16, 185, 129, 0.12)'};
+  color: ${({ theme, $accent }) => $accent || (theme.name === 'dark' ? '#34d399' : '#059669')};
+  border: 1px solid ${({ $accent }) => ($accent ? `${$accent}44` : 'rgba(16, 185, 129, 0.25)')};
+`;
+
+const TrackCardBadgeStl = styled.span<{ $accent: string; $accentSoft: string }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: ${({ theme }) => theme.radii.full};
+  font-size: 11px;
+  font-weight: ${({ theme }) => theme.fontWeights.bold};
+  color: ${({ $accent }) => $accent};
+  background: ${({ $accentSoft }) => $accentSoft};
+  border: 1px solid ${({ $accent }) => `${$accent}33`};
+`;
+
+const FieldSelectStl = styled.select`
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: ${({ theme }) => theme.radii.xl};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  background: ${({ theme }) =>
+    theme.name === 'dark' ? '#090d16' : theme.colors.background.secondary};
+  border: 1px solid ${({ theme }) => theme.colors.border.primary};
+  color: ${({ theme }) => theme.colors.text.primary};
+
+  &:focus {
+    outline: none;
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+  }
 `;
 
 const PulseDotStl = styled.span`
@@ -848,7 +880,11 @@ function TypeIcon({ type }: { type: Content['type'] }) {
 }
 
 export function Biblioteca() {
-  const { contents, loading, stats, updateContent, deleteContent } = useLibrary();
+  const { activeTrack, trackMeta } = useStudyTrack();
+  const [showAllTracks, setShowAllTracks] = useState(false);
+  const { contents, loading, stats, updateContent, deleteContent } = useLibrary(
+    showAllTracks ? undefined : activeTrack
+  );
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'text' | 'link' | 'pdf'>('all');
   const [sortBy, setSortBy] = useState<'recent' | 'cards_desc' | 'mastery_desc' | 'az'>('recent');
@@ -857,6 +893,7 @@ export function Biblioteca() {
   const [editingItem, setEditingItem] = useState<Content | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editTags, setEditTags] = useState('');
+  const [editTrack, setEditTrack] = useState<StudyTrackId>('AI-200');
   const [savingEdit, setSavingEdit] = useState(false);
 
   const [deletingItem, setDeletingItem] = useState<Content | null>(null);
@@ -900,6 +937,7 @@ export function Biblioteca() {
     setEditingItem(item);
     setEditTitle(item.title);
     setEditTags(item.tags.join(', '));
+    setEditTrack(item.studyTrack ?? 'AI-200');
   };
 
   const handleSaveEdit = async (e: FormEvent) => {
@@ -911,12 +949,20 @@ export function Biblioteca() {
         .split(',')
         .map((t) => t.trim())
         .filter(Boolean);
+      const currentTrack = editingItem.studyTrack ?? 'AI-200';
+      if (editTrack !== currentTrack) {
+        await contentService.moveTrack(editingItem.id, editTrack);
+      }
       await updateContent(editingItem.id, {
         title: editTitle.trim(),
         tags: parsedTags,
       });
       setEditingItem(null);
-      showToast('Conteúdo atualizado com sucesso.');
+      showToast(
+        editTrack !== currentTrack
+          ? `Conteúdo atualizado e movido para ${STUDY_TRACKS[editTrack].label}.`
+          : 'Conteúdo atualizado com sucesso.'
+      );
     } finally {
       setSavingEdit(false);
     }
@@ -952,13 +998,18 @@ export function Biblioteca() {
         <div>
           <TitleRowStl>
             <TitleStl>Biblioteca</TitleStl>
-            <TrailBadgeStl>
-              <PulseDotStl />
-              Trilha Azure AI
+            <TrailBadgeStl
+              $accent={showAllTracks ? undefined : trackMeta.accent}
+              $accentSoft={showAllTracks ? undefined : trackMeta.accentSoft}
+            >
+              <PulseDotStl style={{ background: showAllTracks ? '#10b981' : trackMeta.accent }} />
+              {showAllTracks ? 'Todas as trilhas' : `${trackMeta.icon} ${trackMeta.label}`}
             </TrailBadgeStl>
           </TitleRowStl>
           <SubtitleStl>
-            Gerencie seus materiais de estudo, flashcards e revisões para certificação.
+            {showAllTracks
+              ? 'Visualizando materiais de todas as trilhas de estudo.'
+              : `${trackMeta.subtitle} · Gerencie materiais, apostilas e revisões desta trilha.`}
           </SubtitleStl>
         </div>
 
@@ -1083,6 +1134,23 @@ export function Biblioteca() {
             </SearchBoxStl>
 
             <ControlsGroupStl>
+              <PillsGroupStl role="group" aria-label="Escopo da trilha">
+                <FilterPillStl
+                  type="button"
+                  $active={!showAllTracks}
+                  onClick={() => setShowAllTracks(false)}
+                >
+                  {trackMeta.icon} {trackMeta.shortLabel}
+                </FilterPillStl>
+                <FilterPillStl
+                  type="button"
+                  $active={showAllTracks}
+                  onClick={() => setShowAllTracks(true)}
+                >
+                  Todas
+                </FilterPillStl>
+              </PillsGroupStl>
+
               <PillsGroupStl role="group" aria-label="Filtrar por tipo">
                 {typePills.map((pill) => (
                   <FilterPillStl
@@ -1152,13 +1220,18 @@ export function Biblioteca() {
                 const lastStudiedLabel = content.lastStudied
                   ? new Date(content.lastStudied).toLocaleDateString('pt-BR')
                   : 'Nunca';
-                const primaryTag = content.tags[0] || 'Azure AI';
+                const primaryTag = content.tags[0] || trackMeta.shortLabel;
+                const itemTrackMeta = STUDY_TRACKS[content.studyTrack ?? 'AI-200'];
 
                 if (viewMode === 'list') {
                   return (
                     <StudyCardStl key={content.id} $view="list">
                       <CardMainStl $view="list">
                         <BadgesRowStl $list>
+                          <TrackCardBadgeStl $accent={itemTrackMeta.accent} $accentSoft={itemTrackMeta.accentSoft}>
+                            <span aria-hidden="true">{itemTrackMeta.icon}</span>
+                            {itemTrackMeta.shortLabel}
+                          </TrackCardBadgeStl>
                           <TypeBadgeStl $type={content.type}>
                             <TypeIcon type={content.type} />
                             {getTypeLabel(content.type)}
@@ -1230,6 +1303,10 @@ export function Biblioteca() {
                   <StudyCardStl key={content.id} $view="grid">
                     <CardMainStl $view="grid">
                       <BadgesRowStl>
+                        <TrackCardBadgeStl $accent={itemTrackMeta.accent} $accentSoft={itemTrackMeta.accentSoft}>
+                          <span aria-hidden="true">{itemTrackMeta.icon}</span>
+                          {itemTrackMeta.shortLabel}
+                        </TrackCardBadgeStl>
                         <TypeBadgeStl $type={content.type}>
                           <TypeIcon type={content.type} />
                           {getTypeLabel(content.type)}
@@ -1315,6 +1392,20 @@ export function Biblioteca() {
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
                 />
+              </div>
+              <div>
+                <FieldLabelStl htmlFor="edit-track">Campo de Estudo (Trilha)</FieldLabelStl>
+                <FieldSelectStl
+                  id="edit-track"
+                  value={editTrack}
+                  onChange={(e) => setEditTrack(e.target.value as StudyTrackId)}
+                >
+                  {STUDY_TRACK_LIST.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.icon} {t.label} — {t.subtitle}
+                    </option>
+                  ))}
+                </FieldSelectStl>
               </div>
               <div>
                 <FieldLabelStl htmlFor="edit-tags">Tags / Certificação (separadas por vírgula)</FieldLabelStl>

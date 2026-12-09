@@ -3,10 +3,11 @@
  * Versão aprimorada com layout moderno e cards corrigidos
  */
 
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import styled from 'styled-components';
 import { useTheme } from '../theme';
+import { useStudyTrack } from '../context/StudyTrackContext';
 import { useLibrary } from '../hooks';
 import { flashcardService, sessionService } from '../storage';
 import { ActivityHeatmap } from '../components/dashboard/ActivityHeatmap';
@@ -298,9 +299,9 @@ const LoadingSkeleton = styled.div`
 
 export function Dashboard() {
   const theme = useTheme();
-  const { contents, stats, refresh } = useLibrary();
-  const [params, setParams] = useSearchParams();
-  const exam: ExamCode = params.get('exam') === 'AI-103' ? 'AI-103' : 'AI-200';
+  const { activeTrack, trackMeta, setActiveTrack } = useStudyTrack();
+  const { contents, stats, refresh } = useLibrary(activeTrack);
+  const exam: ExamCode = activeTrack === 'AI-103' ? 'AI-103' : 'AI-200';
   const [trailCards, setTrailCards] = useState<Flashcard[] | null>(null);
   const [queue, setQueue] = useState<{ due: Flashcard[]; fresh: Flashcard[]; next?: string } | null>(null);
   const [streak, setStreak] = useState(0);
@@ -314,9 +315,9 @@ export function Dashboard() {
       const now = new Date().toISOString();
       try {
         const [due, fresh, upcoming] = await Promise.all([
-          flashcardService.getDue(40, undefined, now),
-          flashcardService.getNewCards(undefined, 40),
-          flashcardService.getUpcoming(undefined, now, 1),
+          flashcardService.getDue(40, undefined, now, activeTrack),
+          flashcardService.getNewCards(undefined, 40, activeTrack),
+          flashcardService.getUpcoming(undefined, now, 1, activeTrack),
         ]);
         if (active) setQueue({ due, fresh, next: upcoming[0]?.nextReview });
       } catch {
@@ -326,20 +327,20 @@ export function Dashboard() {
     void refresh();
     const timer = window.setInterval(refresh, 30_000);
     return () => { active = false; window.clearInterval(timer); };
-  }, []);
+  }, [activeTrack]);
 
   useEffect(() => {
     const loadDashboardData = async () => {
       setDashboardLoading(true);
       try {
         const [streakData, totalStatsData] = await Promise.all([
-          sessionService.getStreak(),
-          sessionService.getTotalStats(),
+          sessionService.getStreak(activeTrack),
+          sessionService.getTotalStats(activeTrack),
         ]);
         setStreak(streakData);
         setTotalStats(totalStatsData);
 
-        const sessions = await sessionService.getRecent(5);
+        const sessions = await sessionService.getRecent(5, activeTrack);
         const activity = sessions.filter(s => s.cardsReviewed > 0).map((s) => ({
           title: "Completou sessão de revisão (" + s.cardsReviewed + " cards)",
           time: new Date(s.startedAt).toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
@@ -358,7 +359,7 @@ export function Dashboard() {
     };
 
     loadDashboardData();
-  }, [contents, theme]);
+  }, [contents, theme, activeTrack]);
 
   const statsData = stats || { total: 0, byType: { pdf: 0, link: 0, text: 0 }, totalFlashcards: 0 };
 
@@ -395,15 +396,15 @@ export function Dashboard() {
 
   useEffect(() => {
     let active = true;
-    void flashcardService.getAll().then(cards => {
+    void flashcardService.getAll(activeTrack).then(cards => {
       if (active) setTrailCards(cards);
     }).catch(() => {
       if (active) setTrailCards(null);
     });
     return () => { active = false; };
-  }, []);
+  }, [activeTrack]);
 
-  const trail = trailCards ? getStudyTrail(exam, contents, trailCards) : null;
+  const trail = activeTrack !== 'ITALIANO' && trailCards ? getStudyTrail(exam, contents, trailCards) : null;
   const topic = trail?.difficulty ?? trail?.next;
   const nextStudyRef = useRef<HTMLDivElement>(null);
   const { hash } = useLocation();
@@ -419,9 +420,9 @@ export function Dashboard() {
   const firstCard = focusCards[0];
   const focusContent = contents.find(content => content.id === firstCard?.contentId);
   const emptyLibrary = Boolean(queue && !firstCard && !queue.next && contents.length === 0);
-  const focusPath = firstCard ? `/estudo?start=1&exam=${exam}`
-    : contentToPractice ? `/estudo?content=${encodeURIComponent(contentToPractice)}&start=1&exam=${exam}`
-      : emptyLibrary ? '/biblioteca/novo' : '/estudo';
+  const focusPath = firstCard ? `/estudo?start=1&track=${activeTrack}`
+    : contentToPractice ? `/estudo?content=${encodeURIComponent(contentToPractice)}&start=1&track=${activeTrack}`
+      : emptyLibrary ? '/biblioteca/novo' : `/estudo?track=${activeTrack}`;
   const focusAction = firstCard ? `Começar ${focusCards.length} ${focusCards.length === 1 ? 'questão' : 'questões'}` : contentToPractice ? 'Abrir prática do tema' : emptyLibrary ? 'Adicionar material' : 'Abrir estudo diário';
 
   const renderSkeleton = (count: number) => (
@@ -441,7 +442,7 @@ export function Dashboard() {
       <div>
         <PageHeader>
           <Title>Dashboard</Title>
-          <Subtitle>Acompanhe seu progresso nas certificações Microsoft Azure</Subtitle>
+          <Subtitle>{trackMeta.icon} {trackMeta.label} — {trackMeta.subtitle}</Subtitle>
         </PageHeader>
         {renderSkeleton(4)}
       </div>
@@ -452,7 +453,7 @@ export function Dashboard() {
     <div>
       <PageHeader>
         <Title>Dashboard</Title>
-        <Subtitle>Acompanhe seu progresso nas certificações Microsoft Azure</Subtitle>
+        <Subtitle>{trackMeta.icon} {trackMeta.label} — {trackMeta.subtitle}</Subtitle>
       </PageHeader>
 
       <StudyFocusStl aria-labelledby="study-focus-title">
@@ -514,30 +515,31 @@ export function Dashboard() {
         </QuickActions>
       </Section>
 
-<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))', gap: theme.spacing[6], marginBottom: theme.spacing[8] }}>
-        <ProgressSection>
-          <ProgressHeader>
-            <ProgressTitle>Trilha oficial</ProgressTitle>
-            <label>Exame{' '}
-              <select value={exam} onChange={event => setParams({ exam: event.target.value }, { replace: true })}>
-                <option>AI-200</option>
-                <option>AI-103</option>
-              </select>
-            </label>
-            <span style={{ fontSize: theme.fontSizes.lg, fontWeight: theme.fontWeights.bold, color: theme.colors.brand.primary }}>
-              {overallProgress}%
-            </span>
-          </ProgressHeader>
-          <ProgressBar>
-            <ProgressFill progress={overallProgress} />
-          </ProgressBar>
-          <ProgressStats>
-            <span>{trail ? `${trail.completed} de ${trail.total} temas confirmados` : 'Progresso indisponível'}</span>
-            <SectionLink to={examGuides[exam]} target="_blank" rel="noreferrer">Guia do {exam}</SectionLink>
-          </ProgressStats>
-        </ProgressSection>
-
-      </div>
+      {activeTrack !== 'ITALIANO' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))', gap: theme.spacing[6], marginBottom: theme.spacing[8] }}>
+          <ProgressSection>
+            <ProgressHeader>
+              <ProgressTitle>Trilha oficial</ProgressTitle>
+              <label>Exame{' '}
+                <select value={exam} onChange={event => setActiveTrack(event.target.value === 'AI-103' ? 'AI-103' : 'AI-200')}>
+                  <option>AI-200</option>
+                  <option>AI-103</option>
+                </select>
+              </label>
+              <span style={{ fontSize: theme.fontSizes.lg, fontWeight: theme.fontWeights.bold, color: theme.colors.brand.primary }}>
+                {overallProgress}%
+              </span>
+            </ProgressHeader>
+            <ProgressBar>
+              <ProgressFill progress={overallProgress} />
+            </ProgressBar>
+            <ProgressStats>
+              <span>{trail ? `${trail.completed} de ${trail.total} temas confirmados` : 'Progresso indisponível'}</span>
+              <SectionLink to={examGuides[exam]} target="_blank" rel="noreferrer">Guia do {exam}</SectionLink>
+            </ProgressStats>
+          </ProgressSection>
+        </div>
+      )}
 
 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))', gap: theme.spacing[6], marginBottom: theme.spacing[8] }}>
         <ActivityHeatmap />

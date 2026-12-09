@@ -7,12 +7,13 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import styled from 'styled-components';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTheme } from '../theme';
+import { STUDY_TRACKS, isValidStudyTrack, useStudyTrack } from '../context/StudyTrackContext';
 import { useStudySession } from '../hooks/useStudySession';
 import { contentService, flashcardService } from '../storage';
 import { ExamTrapCallout } from '../components/study/ExamTrapCallout';
 import { DecisionMatrix } from '../components/study/DecisionMatrix';
 import { MultipleChoiceCard } from '../components/study/MultipleChoiceCard';
-import type { StudyGuideSection } from '../types';
+import type { StudyGuideSection, StudyTrackId } from '../types';
 import { previewReview, type CardRating } from '../utils/sm2';
 
 const PageHeader = styled.div`
@@ -29,6 +30,26 @@ const PageHeader = styled.div`
 const Title = styled.h1`
   font-size: ${({ theme }) => theme.fontSizes['3xl']};
   font-weight: ${({ theme }) => theme.fontWeights.bold};
+`;
+
+const HeaderTitleGroupStl = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing[3]};
+`;
+
+const SessionTrackBadgeStl = styled.span<{ $accent: string; $accentSoft: string }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: ${({ theme }) => theme.radii.full};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: ${({ theme }) => theme.fontWeights.bold};
+  color: ${({ $accent }) => $accent};
+  background: ${({ $accentSoft }) => $accentSoft};
+  border: 1px solid ${({ $accent }) => $accent};
 `;
 
 const SessionStats = styled.div`
@@ -467,13 +488,22 @@ const ratings = [
 
 export function EstudoDiario() {
   const [searchParams] = useSearchParams();
+  const { activeTrack } = useStudyTrack();
   const contentId = searchParams.get('content') || undefined;
   const autoStart = searchParams.get('start') === '1';
-  const exam = searchParams.get('exam') === 'AI-103' ? 'AI-103' : 'AI-200';
-  return <StudySessionPage key={`${contentId ?? 'daily'}-${autoStart}`} contentId={contentId} autoStart={autoStart} exam={exam} />;
+  const paramTrack = searchParams.get('track') ?? searchParams.get('exam');
+  const studyTrack: StudyTrackId = isValidStudyTrack(paramTrack) ? paramTrack : activeTrack;
+  return (
+    <StudySessionPage
+      key={`${contentId ?? 'daily'}-${studyTrack}-${autoStart}`}
+      contentId={contentId}
+      autoStart={autoStart}
+      studyTrack={studyTrack}
+    />
+  );
 }
 
-function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; autoStart: boolean; exam: string }) {
+function StudySessionPage({ contentId, autoStart, studyTrack }: { contentId?: string; autoStart: boolean; studyTrack: StudyTrackId }) {
   const theme = useTheme();
 
   const { 
@@ -493,6 +523,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
   const [flipped, setFlipped] = useState(false);
   const [isSessionActive, setIsSessionActive] = useState(false);
   const [contentTitle, setContentTitle] = useState<string | null>(null);
+  const [contentTrack, setContentTrack] = useState<StudyTrackId>(studyTrack);
   const [studyGuide, setStudyGuide] = useState<StudyGuideSection[]>([]);
   const [contentLoaded, setContentLoaded] = useState(!contentId);
   const [showGuide, setShowGuide] = useState(false);
@@ -517,6 +548,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
     ]).then(([content, hasReviewed]) => {
       if (!active) return;
       setContentTitle(content?.title ?? null);
+      if (content?.studyTrack) setContentTrack(content.studyTrack);
       setStudyGuide(content?.studyGuide ?? []);
       setHasStoredPdf(content?.source.type === 'pdf' && content.source.pdfStored === true);
       setShowGuide(!autoStart && !hasReviewed);
@@ -557,7 +589,8 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
     setStarting(true);
     setStartError(false);
     try {
-      const result = await startSession(40, contentId, practice);
+      const effectiveTrack = contentId ? contentTrack : studyTrack;
+      const result = await startSession(40, contentId, practice, undefined, effectiveTrack);
       setNoCards(result.status === 'empty');
       setNextReview(result.status === 'scheduled' ? result.nextReview : null);
       if (result.status === 'scheduled' || result.status === 'started') setShowGuide(false);
@@ -574,7 +607,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
       startingRef.current = false;
       setStarting(false);
     }
-  }, [contentId, startSession]);
+  }, [contentId, contentTrack, startSession, studyTrack]);
 
   useEffect(() => {
     if (!autoStart || !contentLoaded || autoStarted.current) return;
@@ -585,6 +618,16 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
   const headerTitle = contentId
     ? `Estudo${contentTitle ? `: ${contentTitle}` : ''}`
     : 'Estudo Diário';
+  const sessionTrackMeta = STUDY_TRACKS[contentId ? contentTrack : studyTrack];
+  const renderPageTitle = () => (
+    <HeaderTitleGroupStl>
+      <Title>{headerTitle}</Title>
+      <SessionTrackBadgeStl $accent={sessionTrackMeta.accent} $accentSoft={sessionTrackMeta.accentSoft}>
+        <span aria-hidden="true">{sessionTrackMeta.icon}</span>
+        <span>{sessionTrackMeta.label}</span>
+      </SessionTrackBadgeStl>
+    </HeaderTitleGroupStl>
+  );
 
   const flipCard = useCallback(() => {
     setFlipped((prev) => {
@@ -661,7 +704,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
     if (nextReview && !showGuide) {
       return (
         <div>
-          <PageHeader><Title>{headerTitle}</Title></PageHeader>
+          <PageHeader>{renderPageTitle()}</PageHeader>
           <EmptyState>
             <EmptyTitle>Revisões em dia</EmptyTitle>
             <EmptyDesc>
@@ -686,7 +729,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
       return (
         <div>
           <PageHeader>
-            <Title>{headerTitle}</Title>
+            {renderPageTitle()}
           </PageHeader>
           <EmptyState>
             <EmptyIcon>📭</EmptyIcon>
@@ -705,7 +748,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
       return (
         <div>
           <PageHeader>
-            <Title>{headerTitle}</Title>
+            {renderPageTitle()}
           </PageHeader>
           <StudyGuidePanel>
             <StudySectionTitle>Etapa 1 de 2 — Conteúdo (30%)</StudySectionTitle>
@@ -833,7 +876,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
               <CompleteStatLabel>Taxa de acerto</CompleteStatLabel>
             </CompleteStat>
           </CompleteStats>
-          {autoStart ? <Link to={`/?exam=${exam}#proximo-estudo`}>Ver o próximo estudo</Link>
+          {autoStart ? <Link to={`/?track=${contentId ? contentTrack : studyTrack}#proximo-estudo`}>Ver o próximo estudo</Link>
             : <PrimaryButton onClick={() => setFinalized(false)}>Voltar ao estudo</PrimaryButton>}
         </SessionComplete>
       </div>
@@ -871,7 +914,7 @@ function StudySessionPage({ contentId, autoStart, exam }: { contentId?: string; 
   return (
     <div>
       <PageHeader>
-        <Title>{headerTitle}</Title>
+        {renderPageTitle()}
         <SessionStats>
           <Stat>
             <StatValue color={theme.colors.brand.primary}>
