@@ -42,6 +42,7 @@ test('prepara cartões com fonte oficial e aguarda a confirmação para gravar',
   await expect(page.getByRole('link', { name: 'Fonte dos cartões no Microsoft Learn' })).toHaveAttribute('href', url);
   expect(writes).toEqual([]);
   await page.getByRole('link', { name: /configurações/i }).first().click();
+  await expect(page.getByRole('heading', { name: /configurações/i })).toBeVisible();
   await page.getByRole('link', { name: /dashboard/i }).click();
   await page.getByText('Estudar o reforço preparado', { exact: true }).click();
   expect(sourceRequests).toBe(1);

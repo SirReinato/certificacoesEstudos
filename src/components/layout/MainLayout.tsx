@@ -2,7 +2,7 @@
  * MainLayout — Layout principal da aplicação com Sidebar fixa
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { Outlet } from 'react-router-dom';
 import styled from 'styled-components';
 import { Header } from './Header';
@@ -88,7 +88,9 @@ export function MainLayout() {
         <Header />
         <MainContent>
           <PageContainer>
-            <Outlet />
+            <Suspense fallback={<p role="status">Carregando página...</p>}>
+              <Outlet />
+            </Suspense>
           </PageContainer>
         </MainContent>
         <Footer>

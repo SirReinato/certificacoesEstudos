@@ -143,7 +143,7 @@ Ao atuar no projeto **SafeZone Studies**:
 | **Persistência de Dados** | **PostgreSQL no Supabase** | Tabelas estruturadas (`profiles`, `contents`, `flashcards`, `study_sessions`, `settings`) com migração DDL em `supabase/migrations/` |
 | **Armazenamento de Arquivos** | **Supabase Storage (`study-assets`)** | Upload de apostilas e PDFs originais em bucket privado com acesso controlado por usuário |
 | **Keep-Alive BaaS** | **GitHub Actions (`supabase-keepalive.yml`)** | Disparo de ping a cada 48h para evitar a pausa de 72h no Supabase free tier |
-| **Extração de Conteúdo** | **Markdown Parser, PDF.js (`pdfjs-dist`), Readability, Cheerio** | Ingestão e chunking semântico de `.md` do NotebookLM por títulos (`#`, `##`, `###`), PDFs e páginas web |
+| **Extração de Conteúdo** | **Markdown Parser & PDF.js (`pdfjs-dist`)** | Ingestão e chunking semântico de `.md` do NotebookLM por títulos (`#`, `##`, `###`) e extração client-side de PDFs |
 | **IA & LLMs** | **Multi-Provider (Gemini + NVIDIA NIM)** | Google Gemini (padrão via API oficial) e conector OpenAI-compatible para NVIDIA NIM (`meta/llama-3.3-70b-instruct`). Suporte a OpenAI, Anthropic, Azure OpenAI e Ollama local. |
 | **Algoritmo de Aprendizado** | **SM-2 (SuperMemo 2)** | Cálculo de repetição espaçada em `src/utils/sm2.ts` com 4 notas (`again`, `hard`, `good`, `easy`) |
 | **Qualidade & Linting** | **Oxlint (`oxlint`)** | Linter ultrarrápido configurado em `.oxlintrc.json` |
@@ -506,3 +506,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-08 | Agente IA | Mapeia `last_studied` em `contents` e adiciona `contentService.refreshProgress` acionado nas revisões para atualizar `reviewedCount`, `mastery` e `lastStudied` na Biblioteca. |
 | 2026-12-08 | Agente IA | Respeita `dailyGoal.newCardsLimit` em `useStudySession`, grava métricas granulares (`cardsHard`, `cardsGood`, `cardsEasy`) e corrige `getStreak()` para usar o calendário local. |
 | 2026-12-08 | Agente IA | Otimiza políticas RLS com `(select auth.uid())`, cria índices em `study_sessions` (`20261208_rls_initplan_and_indexes.sql`) e atualiza `getDue`/`getNewCards`/`hasReviewed`/`getUpcoming` para filtrar por `state`. |
+| 2026-12-08 | Agente IA | Adiciona code-splitting por rota (`React.lazy` + `Suspense`) em `AppRoutes.tsx` e remove 6 dependências sem uso do `package.json` (`dexie`, `idb`, `pdf-parse`, `@types/pdf-parse`, `cheerio`, `readability`). |
