@@ -288,7 +288,7 @@ test('modo Italiano exibe leitura bilingue com tradução sob demanda e ClozeCar
   await expect(page.getByText(/Você acertou a grafia!/i)).toBeVisible();
 
   await page.getByRole('button', { name: /Bom/i }).click();
-  await expect(page.getByText(/Aguardando os próximos cartões/i)).toBeVisible();
+  await expect(page.getByText(/Lacuna Contextual/i)).toBeVisible();
   await page.getByRole('button', { name: /Encerrar por hoje/i }).click();
   await expect(page.getByRole('heading', { name: /Sessão finalizada!/i })).toBeVisible();
   expect(cardPatches.length).toBe(1);

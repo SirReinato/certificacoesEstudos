@@ -333,7 +333,6 @@ export function Dashboard() {
 
   useEffect(() => {
     const loadDashboardData = async () => {
-      setDashboardLoading(true);
       try {
         const [streakData, totalStatsData] = await Promise.all([
           sessionService.getStreak(activeTrack),

@@ -152,19 +152,42 @@ export function useStudySession() {
         }
       }
 
-      setSession(previous => ({
-        ...previous,
-        id: sessionId,
-        waiting: !previous.practice && (reviewedCard.state === 'learning' || reviewedCard.state === 'relearning')
+      setSession(previous => {
+        const nextIndex = previous.currentIndex + 1;
+        const shouldWait =
+          !previous.practice &&
+          (reviewedCard.state === 'learning' || reviewedCard.state === 'relearning');
+        const nextWaiting = shouldWait
           ? [...previous.waiting, reviewedCard].sort((a, b) => Date.parse(a.nextReview) - Date.parse(b.nextReview))
-          : previous.waiting,
-        currentIndex: previous.currentIndex + 1,
-        correctCount,
-        againCount,
-        hardCount,
-        goodCount,
-        easyCount,
-      }));
+          : previous.waiting;
+
+        if (nextIndex >= previous.cards.length && nextWaiting.length > 0) {
+          return {
+            ...previous,
+            id: sessionId,
+            cards: [...previous.cards, ...nextWaiting],
+            waiting: [],
+            currentIndex: nextIndex,
+            correctCount,
+            againCount,
+            hardCount,
+            goodCount,
+            easyCount,
+          };
+        }
+
+        return {
+          ...previous,
+          id: sessionId,
+          waiting: nextWaiting,
+          currentIndex: nextIndex,
+          correctCount,
+          againCount,
+          hardCount,
+          goodCount,
+          easyCount,
+        };
+      });
       setIsAnswerVisible(false);
       return true;
     } finally {

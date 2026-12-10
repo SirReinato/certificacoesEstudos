@@ -176,7 +176,7 @@ test('tema sem cartões apresenta uma mensagem própria', async ({ page }) => {
   await expect(page.getByRole('button', { name: /praticar agora/i })).toHaveCount(0);
 });
 
-test('erro retorna no mesmo dia e acerto inicial consolida após dez minutos', async ({ page }) => {
+test('erro retorna imediatamente ao zerar a fila e acerto consolida na sessão', async ({ page }) => {
   const { updates } = await mockStudy(page, [card('1', 'Primeira'), card('2', 'Segunda')]);
   await page.clock.install({ time: new Date(today) });
   await startTopic(page);
@@ -186,14 +186,12 @@ test('erro retorna no mesmo dia e acerto inicial consolida após dez minutos', a
   await wrong.click();
   await expect(page.getByRole('heading', { name: 'Segunda' })).toBeVisible();
   await gradeGood(page);
-  await expect(page.getByRole('heading', { name: /aguardando/i })).toBeVisible();
   expect(updates[0]).toMatchObject({ state: 'learning', step_index: 0, interval: 0, lapses: 0 });
-  await page.clock.fastForward(61_000);
   await expect(page.getByRole('heading', { name: 'Primeira' })).toBeVisible();
   await gradeGood(page);
-  await expect(page.getByRole('heading', { name: /aguardando/i })).toBeVisible();
-  await page.clock.fastForward(10 * 60_000);
   await expect(page.getByRole('heading', { name: 'Segunda' })).toBeVisible();
+  await gradeGood(page);
+  await expect(page.getByRole('heading', { name: 'Primeira' })).toBeVisible();
   await gradeGood(page);
   await expect.poll(() => updates[3]).toMatchObject({ state: 'review', step_index: 0, interval: 1 });
 });
@@ -207,8 +205,8 @@ test('cartão em reaprendizado continua agendado após recarregar', async ({ pag
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: /novamente/i })).toContainText('10 min');
   await page.keyboard.press('1');
-  await expect(page.getByRole('heading', { name: /aguardando/i })).toBeVisible();
-  expect(updates[0]).toMatchObject({
+  await expect(page.getByText('Questão de virar', { exact: true })).toBeVisible();
+  await expect.poll(() => updates[0]).toMatchObject({
     state: 'relearning',
     step_index: 0,
     next_review: '2026-11-26T15:10:00.000Z',
