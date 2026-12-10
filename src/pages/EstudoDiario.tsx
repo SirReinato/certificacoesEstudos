@@ -83,6 +83,44 @@ const SessionStats = styled.div`
   gap: ${({ theme }) => theme.spacing[4]};
 `;
 
+const HeaderRightGroupStl = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing[4]};
+`;
+
+const EndSessionBtnStl = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[2]};
+  padding: ${({ theme }) => theme.spacing[2]} ${({ theme }) => theme.spacing[3]};
+  border-radius: ${({ theme }) => theme.radii.md};
+  border: 1px solid ${({ theme }) => theme.colors.border.primary};
+  background: transparent;
+  color: ${({ theme }) => theme.colors.text.secondary};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: ${({ theme }) => theme.fontWeights.semibold};
+  cursor: pointer;
+  transition: all ${({ theme }) => theme.transitions.fast};
+
+  &:hover:not(:disabled) {
+    border-color: ${({ theme }) => theme.colors.error.main};
+    color: ${({ theme }) => theme.colors.error.main};
+    background: ${({ theme }) => theme.colors.error.light};
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.brand.light};
+  }
+`;
+
 const Stat = styled.div`
   display: flex;
   flex-direction: column;
@@ -981,22 +1019,31 @@ function StudySessionPage({ contentId, autoStart, studyTrack }: { contentId?: st
     <div>
       <PageHeader>
         {renderPageTitle()}
-        <SessionStats>
-          <Stat>
-            <StatValue color={theme.colors.brand.primary}>
-              {session.currentIndex + 1} / {session.cards.length}
-            </StatValue>
-            <StatLabel>Progresso</StatLabel>
-          </Stat>
-          <Stat>
-            <StatValue color={theme.colors.success.main}>{session.correctCount}</StatValue>
-            <StatLabel>Acertos</StatLabel>
-          </Stat>
-          <Stat>
-            <StatValue color={theme.colors.warning.main}>{session.againCount}</StatValue>
-            <StatLabel>Repetir</StatLabel>
-          </Stat>
-        </SessionStats>
+        <HeaderRightGroupStl>
+          <SessionStats>
+            <Stat>
+              <StatValue color={theme.colors.brand.primary}>
+                {session.currentIndex + 1} / {session.cards.length}
+              </StatValue>
+              <StatLabel>Progresso</StatLabel>
+            </Stat>
+            <Stat>
+              <StatValue color={theme.colors.success.main}>{session.correctCount}</StatValue>
+              <StatLabel>Acertos</StatLabel>
+            </Stat>
+            <Stat>
+              <StatValue color={theme.colors.warning.main}>{session.againCount}</StatValue>
+              <StatLabel>Repetir</StatLabel>
+            </Stat>
+          </SessionStats>
+          <EndSessionBtnStl
+            type="button"
+            disabled={isGrading || ending}
+            onClick={() => void finishSession()}
+          >
+            {ending ? 'Salvando o histórico...' : 'Encerrar por hoje'}
+          </EndSessionBtnStl>
+        </HeaderRightGroupStl>
       </PageHeader>
 
       <ProgressContainer>
@@ -1113,9 +1160,6 @@ function StudySessionPage({ contentId, autoStart, studyTrack }: { contentId?: st
         {answerError && <p role="alert">Não foi possível salvar a avaliação. Tente novamente.</p>}
         {historyPending && <p role="status">Avaliação salva. O histórico será atualizado ao encerrar.</p>}
         {endError && <p role="alert">Não foi possível encerrar a sessão. Tente novamente.</p>}
-        <PrimaryButton disabled={isGrading || ending} onClick={() => void finishSession()}>
-          {ending ? 'Salvando o histórico...' : 'Encerrar por hoje'}
-        </PrimaryButton>
       </FlashcardContainer>
     </div>
   );
