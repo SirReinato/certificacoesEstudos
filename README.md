@@ -65,3 +65,5 @@ O SafeZone Studies separa explicitamente cada campo de estudo através do seleto
 
 - **Certificações Azure (`AI-200` e `AI-103`)**: Metodologia **30/70** com apostilas, armadilhas de prova, matrizes comparativas e curadoria oficial do Microsoft Learn.
 - **Italiano do Zero (`ITALIANO`)**: Metodologia **40/60** com leitura graduada bilingue ($i+1$, tradução oculta sob demanda), pronúncia gratuita `it-IT` (`1.0x` e `0.75x` via Web Speech API), guia fonético para falantes de português, alertas de falsos cognatos, cartões `cloze` contextuais no SM-2, trilha guiada de 18 módulos (`A0 → A1 → A2`) e gerador de **Texto Diário com IA** que recicla termos com erros recentes.
+
+Ao importar um Markdown na trilha **Italiano**, os tópicos curtos são agrupados para gerar a leitura e os cartões juntos. Arquivos maiores são processados em partes. Se os modelos disponíveis falharem, a importação encerra após até três tentativas de modelo por parte.

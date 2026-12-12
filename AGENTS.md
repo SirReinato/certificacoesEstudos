@@ -323,8 +323,9 @@ React SPA (Frontend - Vite / Cloudflare Assets)
    - Links web utilizam prioritariamente o proxy `/api/fetch` do Vite em desenvolvimento, com fallbacks externos e tratamento de timeout (limite de 5 MB por página).
    - `useContentProcessor` salva o conteúdo, identifica o exame correspondente (AI-200 ou AI-103) e dispara a geração via IA; em caso de falha irreversível, tenta remover o conteúdo criado.
 2. **Geração por Inteligência Artificial**:
-   - `aiService` divide o material em até 30 chunks sequenciais por chamada para respeitar limites de contexto (com teto de ~1200 tokens por chunk na ingestão de Markdown e 6000 caracteres por requisição).
+   - `aiService` envia até 30 partes em chamadas sequenciais, com teto de 6000 caracteres de fonte por parte. Markdown de Italiano agrupa trechos consecutivos dentro desse teto para gerar a leitura e os cartões em uma chamada quando o material cabe em uma parte. Os trechos de ingestão por cabeçalho são preservados.
    - **Rotação e Fallback Multi-Provedor**: Quando chaves de Gemini e NVIDIA NIM estão configuradas (via Configurações ou `.env`), `aiService` alterna entre os modelos disponíveis em round-robin por chunk, aplica pausa entre requisições (`2,5s`) para permanecer dentro dos limites de RPM/TPM, coloca modelos com erro 429/503/timeout em cooldown temporário, desativa modelos 401/403/404 na sessão e faz fallback automático inclusive entre Google Gemini e NVIDIA NIM.
+   - Na importação de Markdown em Italiano, o fallback tenta até três modelos disponíveis por parte e encerra com erro se eles falharem, sem aguardar modelos em cooldown.
    - O modelo gera:
      a) Uma **Apostila Estruturada (`studyGuide`)** com um conceito por tópico e parágrafos curtos. Os campos opcionais `executiveSummary`, `azureScenario` e `decisionCriteria` só são gerados com respaldo na fonte. Apostilas anteriores continuam válidas.
      b) Flashcards **exclusivamente no formato de questões** (até 50 questões práticas deduplicadas). Cartões teóricos são descartados em favor da apostila.
@@ -480,3 +481,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-09 | Agente IA | ISSUE-07 (Trilhas Isoladas + Italiano): adiciona testes unitários (`tests/unit/italianTrack.test.ts`), testes E2E Playwright (`tests/e2e/study-tracks-and-italian.spec.ts`), atualiza documentação em `AGENTS.md` e `README.md` e valida bateria completa (`lint`, `build`, `graph:circular`, `test:unit`, `test:e2e`). |
 | 2026-12-10 | Agente IA | Ajusta `useStudySession.ts` para liberar imediatamente cartões em `waiting` (`learning`/`relearning`) quando a fila principal zerar, evitando bloqueio na tela de espera ao final dos cartões do dia. |
 | 2026-12-10 | Agente IA | Move o botão secundário `Encerrar por hoje` (`EndSessionBtnStl`) em `EstudoDiario.tsx` de baixo do flashcard para o cabeçalho da sessão, evitando cliques acidentais. |
+| 2026-12-12 | Agente IA | Agrupa trechos de Markdown em Italiano para reduzir chamadas de IA, limita o fallback a três modelos por parte e valida os fluxos saudável e indisponível em Playwright. |

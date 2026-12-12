@@ -102,3 +102,61 @@ for (const sample of samples) {
     expect(result.flashcards[0]).toMatchObject({ ...flashcard, kind: 'question' });
   });
 }
+
+for (const unavailable of [false, true]) {
+  test(`importa Markdown de Italiano com IA ${unavailable ? 'indisponível' : 'disponível'}`, async ({ page }) => {
+    const firstTopic = 'Minha apresentação';
+    const lastTopic = 'Complete sem olhar';
+    const markdown = [
+      '# Italiano A0',
+      `## ${firstTopic}\nCiao, mi chiamo Giulia.`,
+      '## Perguntas\nCome ti chiami?',
+      '## Conversa\nPiacere di conoscerti.',
+      '## Esclarecimento\nPuoi ripetere?',
+      '## Pronúncia\nLeggi le parole ad alta voce.',
+      '## Prática\nParla con un amico.',
+      `## ${lastTopic}\nCompleta il dialogo.`,
+    ].join('\n\n');
+    const prompts: string[] = [];
+    await page.route('**/api/nvidia/v1/chat/completions', async route => {
+      const { messages } = route.request().postDataJSON() as { messages: { content: string }[] };
+      prompts.push(messages[0].content);
+      if (unavailable) {
+        await route.fulfill({ status: 502, json: { error: { message: 'Bad Gateway' } } });
+        return;
+      }
+      const content = JSON.stringify({
+        studyGuide: [{ title: 'Apresentação', content: 'Use mi chiamo para se apresentar.' }],
+        flashcards: [{ front: 'Como você se apresenta?', back: 'Mi chiamo Giulia.', format: 'flip' }],
+      });
+      await route.fulfill({ json: { choices: [{ message: { content } }] } });
+    });
+    await page.goto('/login');
+
+    const result = await page.evaluate(async (source) => {
+      const { processMarkdownContent } = await import('/src/services/contentIngestion.ts' as string);
+      const { generateFlashcardsFromContent } = await import('/src/services/aiService.ts' as string);
+      const { content } = await processMarkdownContent(source, 'Italiano A0');
+      try {
+        const generated = await generateFlashcardsFromContent(content, 'ITALIANO', [], {
+          provider: 'nvidia', model: 'fixture-model', apiKey: 'test-placeholder',
+        });
+        return { generated, sectionCount: content.chunks.length };
+      } catch (error) {
+        return { error: (error as Error).message };
+      }
+    }, markdown);
+
+    if (unavailable) {
+      expect(result.error).toBeTruthy();
+      expect(prompts).toHaveLength(3);
+    } else {
+      expect(result.sectionCount).toBe(8);
+      expect(result.generated.studyGuide).toHaveLength(1);
+      expect(result.generated.flashcards).toHaveLength(1);
+      expect(prompts).toHaveLength(1);
+      expect(prompts[0]).toContain(firstTopic);
+      expect(prompts[0]).toContain(lastTopic);
+    }
+  });
+}

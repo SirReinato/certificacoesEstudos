@@ -184,11 +184,20 @@ INSTRUÇÃO: Adapte estritamente o vocabulário e a complexidade das frases ao n
 
 const MAX_CHUNK_TEXT_CHARS = 6_000;
 
-function buildContentPrompt(chunk: TextChunk, chunkIndex: number, totalChunks: number): string {
+function buildContentPrompt(text: string, chunkIndex: number, totalChunks: number, italianMarkdown: boolean): string {
   const safeText =
-    chunk.text.length > MAX_CHUNK_TEXT_CHARS
-      ? `${chunk.text.slice(0, MAX_CHUNK_TEXT_CHARS)}\n[...trecho limitado para caber na janela de requisição]`
-      : chunk.text;
+    text.length > MAX_CHUNK_TEXT_CHARS
+      ? `${text.slice(0, MAX_CHUNK_TEXT_CHARS)}\n[...trecho limitado para caber na janela de requisição]`
+      : text;
+  const instructions = italianMarkdown
+    ? `Use apenas a fonte. Cubra os objetivos dos tópicos nesta parte, na ordem em que aparecem.
+- Reúna tópicos complementares em seções curtas de leitura, com exemplos graduados em italiano e tradução em PT-BR.
+- Gere de 6 a 10 cartões contextuais no total quando a fonte tiver material suficiente, com respostas concisas e sem duplicatas.`
+    : `- Este é um pedaço de um conteúdo maior. Use apenas o que está neste trecho.
+- Preserve o contexto e as relações entre conceitos em parágrafos curtos. Separe parágrafos com duas quebras de linha no valor JSON de "content".
+- Gere questões que exijam aplicação do conhecimento; perguntas devem terminar em "?" e as respostas devem explicar o raciocínio.
+- Inclua tags relevantes (ex: "azure-functions", "app-service", "cosmos-db", "security").
+- Atribua importance 8-10 para conceitos core do exame, 5-7 para detalhes, 1-4 para contexto.`;
 
   return `CONTEXTO DO CONTEÚDO (parte ${chunkIndex + 1} de ${totalChunks}):
 ---
@@ -196,11 +205,7 @@ ${safeText}
 ---
 
 INSTRUÇÕES ESPECÍFICAS:
-- Este é um pedaço de um conteúdo maior. Use apenas o que está neste trecho.
-- Preserve o contexto e as relações entre conceitos em parágrafos curtos. Separe parágrafos com duas quebras de linha no valor JSON de "content".
-- Gere questões que exijam aplicação do conhecimento; perguntas devem terminar em "?" e as respostas devem explicar o raciocínio.
-- Inclua tags relevantes (ex: "azure-functions", "app-service", "cosmos-db", "security").
-- Atribua importance 8-10 para conceitos core do exame, 5-7 para detalhes, 1-4 para contexto.`;
+${instructions}`;
 }
 
 // ============================================
@@ -208,12 +213,29 @@ INSTRUÇÕES ESPECÍFICAS:
 // ============================================
 
 /**
- * Teto de chunks enviados à IA por conteúdo. Cada chunk vira uma chamada
+ * Teto de partes enviadas à IA por conteúdo. Cada parte vira uma chamada
  * sequencial ao provedor; sem limite, um texto longo geraria centenas de
  * requisições (custo alto e minutos de espera).
  */
 const MAX_CHUNKS_PER_CONTENT = 30;
 const CHUNK_PACE_DELAY_MS = 2_500;
+const ITALIAN_MARKDOWN_MAX_ATTEMPTS = 3;
+
+function batchMarkdownChunks(chunks: TextChunk[]): string[] {
+  const batches: string[] = [];
+  let current = '';
+  for (const { text } of chunks) {
+    const combined = current ? `${current}\n\n${text}` : text;
+    if (current && combined.length > MAX_CHUNK_TEXT_CHARS) {
+      batches.push(current);
+      current = text;
+    } else {
+      current = combined;
+    }
+  }
+  if (current) batches.push(current);
+  return batches;
+}
 
 export async function generateFlashcardsFromContent(
   content: Content,
@@ -240,17 +262,20 @@ export async function generateFlashcardsFromContent(
 
   const allFlashcards: AIGeneratedFlashcards['flashcards'] = [];
   const studyGuide: AIGeneratedFlashcards['studyGuide'] = [];
-  const chunks = content.chunks.slice(0, MAX_CHUNKS_PER_CONTENT);
+  const italianMarkdown = examCode === 'ITALIANO' && content.type === 'markdown';
+  const parts = (italianMarkdown
+    ? batchMarkdownChunks(content.chunks)
+    : content.chunks.map(({ text }) => text)
+  ).slice(0, MAX_CHUNKS_PER_CONTENT);
   const cefrLevel = options?.cefrLevel ?? content.cefrLevel ?? 'A0';
   const recycledTerms = options?.recycledTerms ?? [];
 
-  for (let i = 0; i < chunks.length; i++) {
-    const chunk = chunks[i];
-    const basePercent = Math.round((i / chunks.length) * 100);
+  for (let i = 0; i < parts.length; i++) {
+    const basePercent = Math.round((i / parts.length) * 100);
     const result = await generateFlashcardsFromChunk(
-      chunk,
+      parts[i],
       i,
-      chunks.length,
+      parts.length,
       examCode,
       examSkills,
       config,
@@ -259,25 +284,26 @@ export async function generateFlashcardsFromContent(
       (candidate) => {
         onProgress?.(
           basePercent,
-          `Analisando parte ${i + 1} de ${chunks.length} (${candidate.provider}: ${candidate.model})`
+          `Analisando parte ${i + 1} de ${parts.length} (${candidate.provider}: ${candidate.model})`
         );
       },
       cefrLevel,
-      recycledTerms
+      recycledTerms,
+      italianMarkdown
     );
     allFlashcards.push(...result.flashcards);
     studyGuide.push(
       ...result.studyGuide.map((section) => ({
         ...section,
-        title: chunks.length > 1 ? `Parte ${i + 1} — ${section.title}` : section.title,
+        title: parts.length > 1 ? `Parte ${i + 1} — ${section.title}` : section.title,
       }))
     );
     onProgress?.(
-      Math.round(((i + 1) / chunks.length) * 100),
-      `Parte ${i + 1} de ${chunks.length} concluída`
+      Math.round(((i + 1) / parts.length) * 100),
+      `Parte ${i + 1} de ${parts.length} concluída`
     );
 
-    if (i < chunks.length - 1) {
+    if (i < parts.length - 1) {
       await sleep(CHUNK_PACE_DELAY_MS);
     }
   }
@@ -297,7 +323,7 @@ export async function generateFlashcardsFromContent(
 }
 
 async function generateFlashcardsFromChunk(
-  chunk: TextChunk,
+  text: string,
   chunkIndex: number,
   totalChunks: number,
   examCode: StudyTrackId,
@@ -307,7 +333,8 @@ async function generateFlashcardsFromChunk(
   poolState: ModelPoolState,
   onAttempt?: (candidate: ModelCandidate) => void,
   cefrLevel: CefrLevel = 'A0',
-  recycledTerms: string[] = []
+  recycledTerms: string[] = [],
+  italianMarkdown = false
 ): Promise<AIGeneratedFlashcards> {
   const isItalian = examCode === 'ITALIANO';
   const systemBlock = isItalian ? ITALIAN_SYSTEM_PROMPT : SYSTEM_PROMPT;
@@ -319,11 +346,14 @@ async function generateFlashcardsFromChunk(
 
 ${contextBlock}
 
-${buildContentPrompt(chunk, chunkIndex, totalChunks)}
+${buildContentPrompt(text, chunkIndex, totalChunks, italianMarkdown)}
 
 Lembre-se: retorne APENAS o JSON válido, sem markdown ou texto extra.`;
 
-  return callWithModelRotation(prompt, config, pool, poolState, onAttempt);
+  return callWithModelRotation(
+    prompt, config, pool, poolState, onAttempt,
+    italianMarkdown ? ITALIAN_MARKDOWN_MAX_ATTEMPTS : undefined
+  );
 }
 
 export async function generateDailyItalianMaterial(
@@ -549,7 +579,8 @@ async function callWithModelRotation(
   config: AIConfig,
   pool: ModelCandidate[],
   state: ModelPoolState,
-  onAttempt?: (candidate: ModelCandidate) => void
+  onAttempt?: (candidate: ModelCandidate) => void,
+  maxAttempts?: number
 ): Promise<AIGeneratedFlashcards> {
   const indexed = pool.map((candidate, index) => ({ candidate, index }));
   const rotated = [
@@ -611,12 +642,12 @@ async function callWithModelRotation(
     }
   };
 
-  for (const { candidate, index } of ready) {
+  for (const { candidate, index } of ready.slice(0, maxAttempts)) {
     const result = await tryCandidate(candidate, index);
     if (result) return result;
   }
 
-  if (cooling.length > 0) {
+  if (maxAttempts === undefined && cooling.length > 0) {
     const soonest = state.cooldownUntil.get(candidateKey(cooling[0].candidate)) ?? Date.now();
     const waitMs = Math.min(Math.max(soonest - Date.now(), 2_000), MAX_COOLDOWN_WAIT_MS);
     console.info(`Todos os modelos em cooldown; aguardando ${Math.round(waitMs / 1000)}s para nova tentativa...`);
